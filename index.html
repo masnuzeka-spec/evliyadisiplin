@@ -343,10 +343,10 @@
               <button type="button" id="btnSampleExcel" class="px-3 py-2 rounded-lg border text-xs font-semibold flex items-center gap-1.5" style="border-color: var(--border-color);">
                 <i data-lucide="download" class="w-3.5 h-3.5"></i><span>Örnek Şablon</span>
               </button>
-              <label class="px-3.5 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold cursor-pointer flex items-center gap-1.5">
+              <label for="eokulFileInput" class="px-3.5 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold cursor-pointer flex items-center gap-1.5">
                 <i data-lucide="upload" class="w-3.5 h-3.5"></i><span>e-Okul Excel (.xls/.xlsx) Yükle</span>
-                <input id="eokulFileInput" type="file" accept=".xls,.xlsx,.csv" class="hidden" />
               </label>
+              <input id="eokulFileInput" type="file" class="sr-only" />
             </div>
           </div>
           <label class="inline-flex items-center gap-2 text-xs font-semibold text-red-600 cursor-pointer">
@@ -598,10 +598,10 @@
             <div class="font-bold text-xs">💾 Yerel Yedekleme ve Geri Yükleme (.json)</div>
             <div class="flex gap-2">
               <button type="button" id="btnBackupJson" class="flex-1 py-2 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold">Yedek İndir (.json)</button>
-              <label class="flex-1 py-2 rounded-lg border text-center text-xs font-semibold cursor-pointer" style="border-color: var(--border-color);">
+              <label for="inputRestoreJson" class="flex-1 py-2 rounded-lg border text-center text-xs font-semibold cursor-pointer" style="border-color: var(--border-color);">
                 Yedekten Geri Yükle
-                <input id="inputRestoreJson" type="file" accept=".json" class="hidden" />
               </label>
+              <input id="inputRestoreJson" type="file" class="sr-only" />
             </div>
           </div>
         </form>
@@ -644,7 +644,7 @@
   (function () {
     'use strict';
 
-    const STORAGE_KEY = 'odts_web_siirt_v2';
+    const STORAGE_KEY = 'odts_web_siirt_v3';
 
     const CEZA_TURLERI = [
       { ad: 'SÖZLÜ OLARAK UYARMA', puan: 0, onay: 'Okul Müdürü / Rehberlik', renk: '#0EA5E9' },
@@ -705,25 +705,12 @@
           kurulBaskani: 'Ahmet BATUR (Müdür Yardımcısı)',
           rehber: 'Halil İbrahim CİNPOLAT (PDR)'
         },
-        students: [
-          { id: 's1', okulNo: '104', adSoyad: 'Kerem Aydın', sinifSube: '10/A BİLİŞİM', veliAdi: 'Mustafa Aydın', veliTel: '0532 411 22 10' },
-          { id: 's2', okulNo: '218', adSoyad: 'Emirhan Koç', sinifSube: '9/A ADALET', veliAdi: 'Hüseyin Koç', veliTel: '0542 318 44 90' },
-          { id: 's3', okulNo: '312', adSoyad: 'Ece Karaca', sinifSube: '11/B GRAFİK', veliAdi: 'Selma Karaca', veliTel: '0533 882 14 07' },
-          { id: 's4', okulNo: '415', adSoyad: 'Yusuf Şahin', sinifSube: '12/A MUHASEBE', veliAdi: 'İbrahim Şahin', veliTel: '0505 621 19 33' }
-        ],
-        events: [
-          { id: 'e1', dosyaNo: '2026/01', olayTarihi: isoToday(-5), olaySaati: '10:15', olayYeri: '10/A Bilişim Lab.', konu: 'Ders akışını bozma', ozet: 'Ders saatinde izinsiz telefon kullanımı ve uyarıya uymama.', durum: 'İnceleniyor', ogrenciler: [{ studentId: 's1', rol: 'İlgili Öğrenci', savunma: false }] }
-        ],
-        warnings: [
-          { id: 'w1', studentId: 's3', tarih: isoToday(-4), konu: 'Kılık kıyafet uyarısı' }
-        ],
-        decisions: [
-          { id: 'd1', studentId: 's2', kararNo: '2026/01', kararTarihi: isoToday(-3), cezaTuru: 'KINAMA', gun: 0, madde: 'Md. 164/1-h - Dersin ve eğitim faaliyetlerinin düzenini bozmak.', puanDusumu: 10, tebligDurumu: 'Tebliğ Edilmedi', tebligTarihi: '' }
-        ],
+        students: [],
+        events: [],
+        warnings: [],
+        decisions: [],
         refunds: [],
-        dizi: [
-          { id: 'dz1', eventId: 'e1', sira: 1, evrakAdi: 'Olay Tespit Tutanağı', sayfa: 1 }
-        ]
+        dizi: []
       };
     }
 
@@ -1296,42 +1283,62 @@
       XLSX.writeFile(wb, 'ODTS_eOkul_Sablon.xlsx');
     });
 
+    function processEOkulArrayBuffer(arrayBuf, fileName) {
+      try {
+        if (typeof XLSX === 'undefined') {
+          toast('Excel kütüphanesi yüklenemedi. İnternet bağlantınızı kontrol edin.', 'error');
+          return;
+        }
+        const replace = document.getElementById('chkReplaceStudents').checked;
+        const buf = new Uint8Array(arrayBuf);
+        const head = new TextDecoder('utf-8', { fatal: false }).decode(buf.slice(0, 1024)).toLowerCase();
+        let wb;
+        if (head.includes('<html') || head.includes('<table') || head.includes('<tr')) {
+          let htmlStr;
+          try { htmlStr = new TextDecoder('windows-1254').decode(buf); } catch (_) { htmlStr = new TextDecoder('utf-8').decode(buf); }
+          wb = XLSX.read(htmlStr, { type: 'string' });
+        } else {
+          wb = XLSX.read(buf, { type: 'array', codepage: 1254 });
+        }
+        let parsed = [];
+        wb.SheetNames.forEach(n => {
+          const grid = XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: '' });
+          if (grid.length) parsed = parsed.concat(parseEOkulGrid(grid, n + ' ' + fileName));
+        });
+        if (!parsed.length) { toast('Excel dosyasında öğrenci satırı bulunamadı.', 'error'); return; }
+        if (replace) state.students = [];
+        let added = 0, updated = 0;
+        parsed.forEach((p, idx) => {
+          const ex = p.okulNo ? state.students.find(s => s.okulNo === p.okulNo) : null;
+          if (ex) { ex.adSoyad = p.adSoyad; if (p.sinifSube !== 'Belirsiz') ex.sinifSube = p.sinifSube; updated++; }
+          else { state.students.push({ id: 's_' + Date.now() + '_' + idx, okulNo: p.okulNo || String(1000 + state.students.length), adSoyad: p.adSoyad, sinifSube: p.sinifSube, veliAdi: p.veliAdi, veliTel: p.veliTel }); added++; }
+        });
+        saveState(); renderAll();
+        toast(`e-Okul aktarımı tamamlandı: ${added} yeni, ${updated} güncellendi.`, 'success');
+      } catch (err) {
+        toast('Excel okunamadı: ' + (err && err.message ? err.message : 'Geçersiz dosya biçimi'), 'error');
+      }
+    }
+
     document.getElementById('eokulFileInput').addEventListener('change', e => {
-      const file = e.target.files[0];
-      if (!file || typeof XLSX === 'undefined') return;
-      const replace = document.getElementById('chkReplaceStudents').checked;
-      const reader = new FileReader();
-      reader.onload = ev => {
-        try {
-          const buf = new Uint8Array(ev.target.result);
-          const head = new TextDecoder('utf-8', { fatal: false }).decode(buf.slice(0, 512)).toLowerCase();
-          let wb;
-          if (head.includes('<html') || head.includes('<table')) {
-            let htmlStr;
-            try { htmlStr = new TextDecoder('windows-1254').decode(buf); } catch (_) { htmlStr = new TextDecoder('utf-8').decode(buf); }
-            wb = XLSX.read(htmlStr, { type: 'string' });
-          } else {
-            wb = XLSX.read(buf, { type: 'array', codepage: 1254 });
-          }
-          let parsed = [];
-          wb.SheetNames.forEach(n => {
-            const grid = XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: '' });
-            if (grid.length) parsed = parsed.concat(parseEOkulGrid(grid, n + ' ' + file.name));
-          });
-          if (!parsed.length) { toast('Excel dosyasında öğrenci satırı bulunamadı.', 'error'); return; }
-          if (replace) state.students = [];
-          let added = 0, updated = 0;
-          parsed.forEach((p, idx) => {
-            const ex = p.okulNo ? state.students.find(s => s.okulNo === p.okulNo) : null;
-            if (ex) { ex.adSoyad = p.adSoyad; if (p.sinifSube !== 'Belirsiz') ex.sinifSube = p.sinifSube; updated++; }
-            else { state.students.push({ id: 's_' + Date.now() + '_' + idx, okulNo: p.okulNo || String(1000 + state.students.length), adSoyad: p.adSoyad, sinifSube: p.sinifSube, veliAdi: p.veliAdi, veliTel: p.veliTel }); added++; }
-          });
-          saveState(); renderAll();
-          toast(`e-Okul aktarımı tamamlandı: ${added} yeni, ${updated} güncellendi.`, 'success');
-        } catch (_) { toast('Excel okunurken hata oluştu.', 'error'); }
-        e.target.value = '';
-      };
-      reader.readAsArrayBuffer(file);
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      if (typeof file.arrayBuffer === 'function') {
+        file.arrayBuffer()
+          .then(ab => processEOkulArrayBuffer(ab, file.name))
+          .catch(() => {
+            const reader = new FileReader();
+            reader.onload = ev => processEOkulArrayBuffer(ev.target.result, file.name);
+            reader.onerror = () => toast('Dosya telefondan okunamadı.', 'error');
+            reader.readAsArrayBuffer(file);
+          })
+          .finally(() => { e.target.value = ''; });
+      } else {
+        const reader = new FileReader();
+        reader.onload = ev => { processEOkulArrayBuffer(ev.target.result, file.name); e.target.value = ''; };
+        reader.onerror = () => { toast('Dosya okunamadı.', 'error'); e.target.value = ''; };
+        reader.readAsArrayBuffer(file);
+      }
     });
 
     document.getElementById('eventForm').addEventListener('submit', e => {
