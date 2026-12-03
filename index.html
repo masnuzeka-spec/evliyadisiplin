@@ -1,0 +1,3034 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MEB Uyumlu Okul Disiplin Takip ve Evrak Yönetim Sistemi</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    :root {
+      --navy-900: #0F2342;
+      --navy-800: #1B365D;
+      --navy-700: #26497D;
+      --crimson-700: #B91C1C;
+      --slate-bg: #F5F7FA;
+      --surface: #FFFFFF;
+      --border-soft: #E2E8F0;
+    }
+    html, body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: var(--slate-bg);
+      color: #0F172A;
+      overflow-x: hidden;
+    }
+    .nav-btn {
+      transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .card-surface {
+      background: var(--surface);
+      border: 1px solid var(--border-soft);
+      border-radius: 14px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    .a4-paper {
+      font-family: 'Times New Roman', Georgia, serif;
+      background: #FFFFFF;
+      color: #000000;
+      width: 100%;
+      max-width: 794px;
+      min-height: 1040px;
+      margin: 0 auto;
+      padding: 56px 64px;
+      border: 1px solid #CBD5E1;
+      box-shadow: 0 4px 20px rgba(15, 23, 42, 0.08);
+      font-size: 12pt;
+      line-height: 1.45;
+    }
+    .a4-paper table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    .a4-paper .doc-header {
+      text-align: center;
+      font-weight: 700;
+      text-transform: uppercase;
+      line-height: 1.3;
+      margin-bottom: 18px;
+    }
+    .a4-paper .doc-meta td {
+      padding: 2px 4px;
+      vertical-align: top;
+    }
+    .a4-paper .doc-body {
+      text-align: justify;
+      margin-top: 16px;
+    }
+    .a4-paper .doc-body p {
+      text-indent: 1.25cm;
+      margin-bottom: 10px;
+    }
+    .a4-paper .sig-grid {
+      margin-top: 32px;
+      width: 100%;
+    }
+    .a4-paper .sig-grid td {
+      text-align: center;
+      vertical-align: top;
+      padding: 12px 6px;
+      font-size: 11pt;
+    }
+    .a4-paper .lined-box {
+      border: 1px solid #1E293B;
+      padding: 10px 12px;
+      min-height: 140px;
+      margin: 12px 0;
+    }
+    .a4-paper .info-table th,
+    .a4-paper .info-table td {
+      border: 1px solid #334155;
+      padding: 5px 8px;
+      font-size: 10.5pt;
+      text-align: left;
+    }
+    .a4-paper .info-table th {
+      background: #F1F5F9;
+      font-weight: 700;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 15mm;
+      }
+      body {
+        background: #FFFFFF !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      #printArea {
+        display: block !important;
+        position: static !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      .a4-paper {
+        border: none !important;
+        box-shadow: none !important;
+        max-width: none !important;
+        padding: 8mm 10mm !important;
+        min-height: auto !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- PRINT ONLY CONTAINER -->
+  <div id="printArea" class="hidden"></div>
+
+  <!-- TOAST CONTAINER -->
+  <div id="toastContainer" class="no-print fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm"></div>
+
+  <!-- APP SHELL -->
+  <div id="appShell" class="no-print flex min-h-screen">
+
+    <!-- DESKTOP SIDEBAR -->
+    <aside id="sidebar" class="hidden lg:flex lg:flex-col lg:w-64 bg-[#0F2342] text-slate-100 shrink-0 border-r border-slate-800">
+      <div class="p-5 border-b border-white/10">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-[#B91C1C] flex items-center justify-center shrink-0 shadow-sm">
+            <i data-lucide="shield-check" class="w-5 h-5 text-white"></i>
+          </div>
+          <div class="min-w-0">
+            <div class="font-bold text-sm tracking-tight text-white truncate">MEB Disiplin Portalı</div>
+            <div id="sidebarSchoolName" class="text-xs text-slate-300 truncate">Evliya Çelebi Ticaret MTAL</div>
+          </div>
+        </div>
+      </div>
+
+      <nav class="flex-1 p-3 space-y-1" aria-label="Ana Menü">
+        <button type="button" data-view="dashboard" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium text-left">
+          <i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0"></i>
+          <span>Genel Bakış</span>
+        </button>
+        <button type="button" data-view="cases" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium text-left">
+          <i data-lucide="folder-kanban" class="w-4 h-4 shrink-0"></i>
+          <span>Olaylar &amp; Süreçler</span>
+          <span id="navCaseBadge" class="ml-auto text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white/15 text-white">0</span>
+        </button>
+        <button type="button" data-view="students" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium text-left">
+          <i data-lucide="users" class="w-4 h-4 shrink-0"></i>
+          <span>Öğrenciler &amp; e-Okul</span>
+        </button>
+        <button type="button" data-view="documents" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium text-left">
+          <i data-lucide="file-text" class="w-4 h-4 shrink-0"></i>
+          <span>Resmi Evrak Üretici</span>
+        </button>
+        <button type="button" data-view="reports" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium text-left">
+          <i data-lucide="bar-chart-3" class="w-4 h-4 shrink-0"></i>
+          <span>Dönem Sonu Raporu</span>
+        </button>
+        <button type="button" data-view="settings" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium text-left">
+          <i data-lucide="settings" class="w-4 h-4 shrink-0"></i>
+          <span>Ayarlar, KVKK &amp; Bulut</span>
+        </button>
+      </nav>
+
+      <div class="p-4 border-t border-white/10 space-y-2.5">
+        <div class="flex items-center justify-between text-xs">
+          <span class="text-slate-400">Aktif Yetki</span>
+          <span id="sidebarRoleBadge" class="px-2 py-0.5 rounded-full font-semibold bg-emerald-500/20 text-emerald-300">İdare (Tam)</span>
+        </div>
+        <button type="button" id="btnOpenRoleModal" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-white/10 hover:bg-white/15 text-xs font-medium text-white transition-colors">
+          <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+          <span>Rol Değiştir / Ekranı Kilitle</span>
+        </button>
+        <div class="text-[11px] text-slate-400 text-center">KVKK Yerel Depolama Aktif</div>
+      </div>
+    </aside>
+
+    <!-- MOBILE DRAWER -->
+    <div id="mobileDrawerBackdrop" class="hidden fixed inset-0 z-40 bg-slate-900/50 lg:hidden"></div>
+    <aside id="mobileDrawer" class="hidden fixed inset-y-0 left-0 z-50 w-64 bg-[#0F2342] text-slate-100 flex-col lg:hidden">
+      <div class="p-4 border-b border-white/10 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-[#B91C1C] flex items-center justify-center">
+            <i data-lucide="shield-check" class="w-4 h-4 text-white"></i>
+          </div>
+          <span class="font-bold text-sm">MEB Disiplin</span>
+        </div>
+        <button type="button" id="btnCloseMobileNav" class="p-1.5 rounded-lg hover:bg-white/10" aria-label="Menüyü Kapat">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <nav class="flex-1 p-3 space-y-1">
+        <button type="button" data-view="dashboard" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium text-left">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i><span>Genel Bakış</span>
+        </button>
+        <button type="button" data-view="cases" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium text-left">
+          <i data-lucide="folder-kanban" class="w-4 h-4"></i><span>Olaylar &amp; Süreçler</span>
+        </button>
+        <button type="button" data-view="students" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium text-left">
+          <i data-lucide="users" class="w-4 h-4"></i><span>Öğrenciler &amp; e-Okul</span>
+        </button>
+        <button type="button" data-view="documents" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium text-left">
+          <i data-lucide="file-text" class="w-4 h-4"></i><span>Resmi Evrak Üretici</span>
+        </button>
+        <button type="button" data-view="reports" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium text-left">
+          <i data-lucide="bar-chart-3" class="w-4 h-4"></i><span>Dönem Sonu Raporu</span>
+        </button>
+        <button type="button" data-view="settings" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium text-left">
+          <i data-lucide="settings" class="w-4 h-4"></i><span>Ayarlar, KVKK &amp; Bulut</span>
+        </button>
+      </nav>
+      <div class="p-3 border-t border-white/10">
+        <button type="button" id="btnOpenRoleModalMobile" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-white/10 text-xs font-medium text-white">
+          <i data-lucide="lock" class="w-3.5 h-3.5"></i><span>Rol Değiştir / Kilitle</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT AREA -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- TOP BAR -->
+      <header class="sticky top-0 z-30 bg-white border-b border-slate-200 px-4 lg:px-7 py-3.5 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <button type="button" id="btnOpenMobileNav" class="lg:hidden p-2 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50" aria-label="Menüyü Aç">
+            <i data-lucide="menu" class="w-5 h-5"></i>
+          </button>
+          <div class="min-w-0">
+            <h1 id="pageTitle" class="text-lg font-bold text-slate-900 truncate">Genel Bakış</h1>
+            <p id="pageSubtitle" class="text-xs text-slate-500 truncate">MEB Ortaöğretim Kurumları Yönetmeliği Uyumlu Disiplin Takip Paneli</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <span id="topRolePill" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+            <span id="topRoleText">İdare (Tam Yetki)</span>
+          </span>
+          <button type="button" id="btnQuickNewCase" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#1B365D] hover:bg-[#0F2342] text-white text-xs sm:text-sm font-medium transition-colors">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>Yeni Olay Kaydı</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- VIEWS -->
+      <main class="flex-1 p-4 lg:p-7 max-w-7xl w-full mx-auto space-y-6">
+
+        <!-- VIEW 1: DASHBOARD -->
+        <section id="view-dashboard" class="space-y-6">
+          <!-- KPI CARDS -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <div class="card-surface p-5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold uppercase tracking-wide text-slate-500">Toplam Olay</span>
+                <div class="w-9 h-9 rounded-lg bg-slate-100 text-[#1B365D] flex items-center justify-center">
+                  <i data-lucide="folder-open" class="w-4 h-4"></i>
+                </div>
+              </div>
+              <div id="kpiTotalCases" class="text-3xl font-bold text-slate-900 mt-3">0</div>
+              <div id="kpiTotalSub" class="text-xs text-slate-500 mt-1">Kayıtlı disiplin dosyası</div>
+            </div>
+
+            <div class="card-surface p-5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold uppercase tracking-wide text-slate-500">Aktif Dosyalar</span>
+                <div class="w-9 h-9 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center">
+                  <i data-lucide="clock" class="w-4 h-4"></i>
+                </div>
+              </div>
+              <div id="kpiActiveCases" class="text-3xl font-bold text-slate-900 mt-3">0</div>
+              <div class="text-xs text-slate-500 mt-1">Kesinleşmemiş süreçler</div>
+            </div>
+
+            <div class="card-surface p-5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold uppercase tracking-wide text-slate-500">Süresi Yaklaşan / Kritik</span>
+                <div class="w-9 h-9 rounded-lg bg-red-50 text-[#B91C1C] flex items-center justify-center">
+                  <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+                </div>
+              </div>
+              <div id="kpiUrgentDeadlines" class="text-3xl font-bold text-[#B91C1C] mt-3">0</div>
+              <div class="text-xs text-slate-500 mt-1">Savunma (7g) / İtiraz (5 iş g.)</div>
+            </div>
+
+            <div class="card-surface p-5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold uppercase tracking-wide text-slate-500">Kayıtlı Öğrenci</span>
+                <div class="w-9 h-9 rounded-lg bg-teal-50 text-teal-700 flex items-center justify-center">
+                  <i data-lucide="graduation-cap" class="w-4 h-4"></i>
+                </div>
+              </div>
+              <div id="kpiTotalStudents" class="text-3xl font-bold text-slate-900 mt-3">0</div>
+              <div id="kpiAvgScore" class="text-xs text-slate-500 mt-1">Ort. davranış puanı: 100</div>
+            </div>
+          </div>
+
+          <!-- LEGAL DEADLINE TRACKER -->
+          <div class="card-surface p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <div class="flex items-center gap-2">
+                <i data-lucide="scale" class="w-5 h-5 text-[#B91C1C]"></i>
+                <h2 class="text-base font-bold text-slate-900">Yasal Süre Uyarıları (Usul Hatası Önleyici)</h2>
+              </div>
+              <span class="text-xs text-slate-500">MEB Ortaöğretim Kurumları Yönetmeliği Madde 168–169</span>
+            </div>
+            <div id="dashboardDeadlinesList" class="space-y-2.5"></div>
+          </div>
+
+          <!-- CHARTS GRID -->
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div class="card-surface p-5">
+              <h2 class="text-sm font-bold text-slate-900 mb-3">Ceza Türü Dağılımı</h2>
+              <div class="relative h-64">
+                <canvas id="chartPenalty"></canvas>
+              </div>
+            </div>
+            <div class="card-surface p-5">
+              <h2 class="text-sm font-bold text-slate-900 mb-3">Sınıf / Şube Bazlı Olaylar</h2>
+              <div class="relative h-64">
+                <canvas id="chartClass"></canvas>
+              </div>
+            </div>
+            <div class="card-surface p-5">
+              <h2 class="text-sm font-bold text-slate-900 mb-3">Aylık Olay Eğilimi</h2>
+              <div class="relative h-64">
+                <canvas id="chartMonthly"></canvas>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 2: CASES & WORKFLOW -->
+        <section id="view-cases" class="hidden space-y-4">
+          <div class="card-surface p-4 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2.5 flex-1 min-w-[240px]">
+              <div class="relative flex-1 min-w-[200px]">
+                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                <input id="caseSearchInput" type="text" placeholder="Dosya no, öğrenci adı veya özet ara..." class="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1B365D]/30" />
+              </div>
+              <select id="caseStageFilter" class="px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white text-slate-700">
+                <option value="all">Tüm Aşamalar</option>
+                <option value="0">1. Olay Kaydı</option>
+                <option value="1">2. İfade Alma</option>
+                <option value="2">3. Savunma İsteme</option>
+                <option value="3">4. Savunma Alındı</option>
+                <option value="4">5. Kurul Kararı</option>
+                <option value="5">6. Veli Tebliği</option>
+                <option value="6">7. Kesinleşme</option>
+              </select>
+              <select id="casePenaltyFilter" class="px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white text-slate-700">
+                <option value="all">Tüm Ceza Türleri</option>
+                <option value="kinama">Kınama</option>
+                <option value="uzaklastirma">Kısa Süreli Uzaklaştırma</option>
+                <option value="okul_degistirme">Okul Değiştirme</option>
+                <option value="orgun_disi">Örgün Eğitim Dışına Çıkarma</option>
+              </select>
+            </div>
+            <button type="button" id="btnAddCaseFromTab" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#1B365D] hover:bg-[#0F2342] text-white text-sm font-medium transition-colors">
+              <i data-lucide="plus-circle" class="w-4 h-4"></i>
+              <span>Yeni Disiplin Dosyası</span>
+            </button>
+          </div>
+
+          <div id="casesListContainer" class="space-y-4"></div>
+        </section>
+
+        <!-- VIEW 3: STUDENTS & E-OKUL IMPORT -->
+        <section id="view-students" class="hidden space-y-4">
+          <div class="card-surface p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h2 class="text-base font-bold text-slate-900">e-Okul "Sadece Veri" Excel / CSV Tek Tıkla Aktarım</h2>
+                <p class="text-xs text-slate-500 mt-0.5">e-Okul'dan <strong>Excel (Sadece Veri)</strong> olarak indirdiğiniz .xlsx / .xls / .csv dosyasını düzenlemeden doğrudan yükleyin; başlık satırlarını, ayrı Ad/Soyad ve Sınıf/Şube sütunlarını otomatik tanır.</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" id="btnDownloadSampleXlsx" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition-colors">
+                  <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                  <span>Örnek Şablon (.xlsx)</span>
+                </button>
+                <label class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-medium cursor-pointer transition-colors">
+                  <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                  <span>e-Okul Excel (Sadece Veri) Yükle</span>
+                  <input id="eokulFileInput" type="file" class="hidden" />
+                </label>
+                <button type="button" id="btnOpenAddStudent" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#1B365D] hover:bg-[#0F2342] text-white text-xs font-medium transition-colors">
+                  <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
+                  <span>Manuel Öğrenci Ekle</span>
+                </button>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
+              <label class="inline-flex items-center gap-2 text-slate-600 cursor-pointer select-none">
+                <input id="eokulReplaceExisting" type="checkbox" class="rounded border-slate-300 text-[#1B365D]" />
+                <span>Yüklerken mevcut/örnek öğrenci listesini temizle ve sadece bu Excel'deki öğrencileri aktar</span>
+              </label>
+              <span id="eokulLastImportStatus" class="text-slate-500"></span>
+            </div>
+          </div>
+
+          <div class="card-surface overflow-hidden">
+            <div class="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+              <div class="relative flex-1 min-w-[220px] max-w-md">
+                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                <input id="studentSearchInput" type="text" placeholder="Okul no, ad soyad veya sınıf ara..." class="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1B365D]/30" />
+              </div>
+              <select id="studentClassFilter" class="px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white text-slate-700">
+                <option value="all">Tüm Sınıflar</option>
+              </select>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm text-left">
+                <thead class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+                  <tr>
+                    <th class="px-4 py-3 font-semibold">Okul No</th>
+                    <th class="px-4 py-3 font-semibold">Ad Soyad</th>
+                    <th class="px-4 py-3 font-semibold">Sınıf / Şube</th>
+                    <th class="px-4 py-3 font-semibold">Veli Bilgisi</th>
+                    <th class="px-4 py-3 font-semibold">Davranış Puanı (Madde 170)</th>
+                    <th class="px-4 py-3 font-semibold text-right">İşlem</th>
+                  </tr>
+                </thead>
+                <tbody id="studentsTableBody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 4: OFFICIAL DOCUMENT GENERATOR -->
+        <section id="view-documents" class="hidden space-y-4">
+          <div class="card-surface p-5 space-y-4">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div>
+                <label for="docCaseSelect" class="block text-xs font-semibold text-slate-600 mb-1">1. Disiplin Dosyası Seçin</label>
+                <select id="docCaseSelect" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"></select>
+              </div>
+              <div>
+                <label for="docStudentSelect" class="block text-xs font-semibold text-slate-600 mb-1">2. İlgili Öğrenci</label>
+                <select id="docStudentSelect" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"></select>
+              </div>
+              <div>
+                <label for="docTemplateSelect" class="block text-xs font-semibold text-slate-600 mb-1">3. Resmi Evrak Şablonu</label>
+                <select id="docTemplateSelect" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white">
+                  <option value="savunma_isteme">1. Öğrenci Savunma İsteme Yazısı</option>
+                  <option value="savunma_tutanagi">2. Öğrenci Savunma Tutanağı</option>
+                  <option value="tanik_ifade">3. Tanık / Mağdur İfade Tutanağı</option>
+                  <option value="veli_davet">4. Veli Davet Yazısı ve Görüşme Tutanağı</option>
+                  <option value="kurul_karar">5. Ödül ve Disiplin Kurulu Karar Tutanağı</option>
+                  <option value="teblig_tebellug">6. Karar Bildirim Yazısı ve Tebliğ-Tebellüğ Belgesi</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+              <div class="text-xs text-slate-500 flex items-center gap-1.5">
+                <i data-lucide="info" class="w-4 h-4 text-[#1B365D]"></i>
+                <span>Aşağıdaki A4 önizleme doğrudan düzenlenebilir; değişiklikleriniz yazdırma ve Word çıktısına yansır.</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" id="btnCopyDocText" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition-colors">
+                  <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                  <span>Metni Kopyala</span>
+                </button>
+                <button type="button" id="btnDownloadDocWord" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-medium transition-colors">
+                  <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
+                  <span>Word (.doc) İndir</span>
+                </button>
+                <button type="button" id="btnPrintDocA4" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#1B365D] hover:bg-[#0F2342] text-white text-xs font-medium transition-colors">
+                  <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+                  <span>A4 Yazdır / PDF Kaydet</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-slate-200/70 p-4 sm:p-6 rounded-2xl overflow-x-auto">
+            <div id="docPreviewCanvas" class="a4-paper" contenteditable="true" spellcheck="false"></div>
+          </div>
+        </section>
+
+        <!-- VIEW 5: END-OF-TERM REPORT -->
+        <section id="view-reports" class="hidden space-y-4">
+          <div class="card-surface p-5 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Dönem Sonu Ödül ve Disiplin Kurulu Özet Raporu</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Tüm olayların, yönetmelik maddelerinin, kararların ve davranış puanı etkilerinin resmi dökümü</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" id="btnExportReportExcel" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-medium transition-colors">
+                <i data-lucide="sheet" class="w-3.5 h-3.5"></i>
+                <span>Excel (.xlsx) İndir</span>
+              </button>
+              <button type="button" id="btnPrintReportA4" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#1B365D] hover:bg-[#0F2342] text-white text-xs font-medium transition-colors">
+                <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+                <span>Raporu A4 Yazdır / PDF</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-slate-200/70 p-4 sm:p-6 rounded-2xl overflow-x-auto">
+            <div id="termReportPreview" class="a4-paper"></div>
+          </div>
+        </section>
+
+        <!-- VIEW 6: SETTINGS, KVKK, AUDIT LOG & CLOUD -->
+        <section id="view-settings" class="hidden space-y-6">
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- SCHOOL PROFILE -->
+            <form id="schoolSettingsForm" class="card-surface p-5 space-y-4">
+              <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h2 class="text-base font-bold text-slate-900">Okul Künyesi ve Kurul Üyeleri</h2>
+                <span class="text-xs text-slate-500">Evraklara otomatik yansır</span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">İl</label>
+                  <input name="il" type="text" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">İlçe</label>
+                  <input name="ilce" type="text" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" />
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Okul Adı</label>
+                  <input name="okulAdi" type="text" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Resmi Yazışma Kodu (Sayı Öneki)</label>
+                  <input name="yazismaKodu" type="text" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Eğitim-Öğretim Yılı</label>
+                  <input name="egitimYili" type="text" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Okul Müdürü</label>
+                  <input name="mudur" type="text" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Disiplin Kurulu Başkanı</label>
+                  <input name="kurulBaskani" type="text" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" />
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Kurul Üyeleri (Virgülle ayırın)</label>
+                  <input name="uyeler" type="text" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" />
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Rehber Öğretmen</label>
+                  <input name="rehberOgretmen" type="text" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">İdare PIN Kodu</label>
+                  <input name="adminPin" type="password" maxlength="8" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Kurul / Rehberlik PIN</label>
+                  <input name="kurulPin" type="password" maxlength="8" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" />
+                </div>
+              </div>
+              <button type="submit" id="btnSaveSchoolSettings" class="w-full py-2.5 rounded-lg bg-[#1B365D] hover:bg-[#0F2342] text-white text-sm font-semibold transition-colors">
+                Okul Künyesini Kaydet
+              </button>
+            </form>
+
+            <!-- KVKK BACKUP & GOOGLE SHEETS CLOUD -->
+            <div class="space-y-6">
+              <div class="card-surface p-5 space-y-4">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                  <h2 class="text-base font-bold text-slate-900">KVKK Veri Yedekleme ve Geri Yükleme</h2>
+                  <i data-lucide="database-backup" class="w-5 h-5 text-teal-700"></i>
+                </div>
+                <p class="text-xs text-slate-600 leading-relaxed">
+                  Tüm veriler yalnızca bu cihazın tarayıcı hafızasında tutulur. Kurum içi güvenlik için düzenli olarak şifreli veya JSON yedek almanız önerilir.
+                </p>
+                <div>
+                  <label for="backupPassphrase" class="block text-xs font-semibold text-slate-600 mb-1">Yedek Şifreleme Parolası (İsteğe Bağlı)</label>
+                  <input id="backupPassphrase" type="password" placeholder="Boş bırakılırsa düz JSON indirilir..." class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" />
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  <button type="button" id="btnExportBackup" class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold transition-colors">
+                    <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                    <span>Yedek Al (.json)</span>
+                  </button>
+                  <label class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer transition-colors">
+                    <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                    <span>Yedekten Geri Yükle</span>
+                    <input id="importBackupInput" type="file" class="hidden" />
+                  </label>
+                </div>
+                <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+                  <span class="text-xs text-slate-500">Demo verilerini kaldırıp temiz başlangıç yapın:</span>
+                  <button type="button" id="btnResetDemoData" class="px-3 py-1.5 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold transition-colors">
+                    Tüm Verileri Sıfırla
+                  </button>
+                </div>
+              </div>
+
+              <!-- CLOUD SYNC -->
+              <div class="card-surface p-5 space-y-3">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                  <h2 class="text-base font-bold text-slate-900">Google Sheets Bulut Bağlantısı (Opsiyonel)</h2>
+                  <i data-lucide="cloud" class="w-5 h-5 text-blue-600"></i>
+                </div>
+                <div class="space-y-2.5">
+                  <div>
+                    <label for="cloudUrlInput" class="block text-xs font-semibold text-slate-600 mb-1">Apps Script Web App URL (https://script.google.com/...)</label>
+                    <input id="cloudUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" />
+                  </div>
+                  <div>
+                    <label for="cloudKeyInput" class="block text-xs font-semibold text-slate-600 mb-1">Güvenlik Anahtarı (Code.gs API_KEY — Kendi belirlediğiniz gizli şifre)</label>
+                    <div class="flex items-center gap-2">
+                      <input id="cloudKeyInput" type="text" placeholder="Örn: AAL-2026-GizliAnahtar-94K2" class="flex-1 px-3 py-2 text-sm border border-slate-200 rounded-lg font-mono" />
+                      <button type="button" id="btnGenCloudKey" class="px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold whitespace-nowrap transition-colors">Anahtar Üret</button>
+                      <button type="button" id="btnCopyCloudKey" class="px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold whitespace-nowrap transition-colors">Kopyala</button>
+                    </div>
+                  </div>
+                  <div class="flex flex-wrap gap-2 pt-1">
+                    <button type="button" id="btnCloudPush" class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold transition-colors">
+                      <i data-lucide="cloud-upload" class="w-3.5 h-3.5"></i>
+                      <span>Buluta Gönder</span>
+                    </button>
+                    <button type="button" id="btnCloudPull" class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-800 text-xs font-semibold transition-colors">
+                      <i data-lucide="cloud-download" class="w-3.5 h-3.5"></i>
+                      <span>Buluttan Çek</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- AUDIT LOG -->
+          <div class="card-surface overflow-hidden">
+            <div class="p-4 border-b border-slate-200 flex items-center justify-between">
+              <h2 class="text-base font-bold text-slate-900">İşlem Günlüğü (KVKK Denetim Kaydı)</h2>
+              <span id="logCountBadge" class="text-xs font-medium text-slate-500">0 kayıt</span>
+            </div>
+            <div class="overflow-x-auto max-h-72 overflow-y-auto">
+              <table class="w-full text-xs text-left">
+                <thead class="bg-slate-50 text-slate-600 uppercase sticky top-0 border-b border-slate-200">
+                  <tr>
+                    <th class="px-4 py-2.5">Tarih / Saat</th>
+                    <th class="px-4 py-2.5">Yetki</th>
+                    <th class="px-4 py-2.5">İşlem</th>
+                    <th class="px-4 py-2.5">Açıklama</th>
+                  </tr>
+                </thead>
+                <tbody id="auditLogTableBody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- MODAL: NEW / EDIT CASE -->
+  <div id="caseModal" class="no-print hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-xl max-w-3xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 id="caseModalTitle" class="text-base font-bold text-slate-900">Yeni Disiplin Olayı Kaydı</h3>
+        <button type="button" data-close-modal="caseModal" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="caseForm" class="p-6 overflow-y-auto space-y-4">
+        <input type="hidden" name="caseId" />
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Olay Tarihi</label>
+            <input name="olayTarihi" type="date" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Olay Saati</label>
+            <input name="olaySaati" type="time" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Olay Yeri</label>
+            <input name="olayYeri" type="text" required placeholder="Örn: 10-B Sınıfı, Okul Bahçesi" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" />
+          </div>
+        </div>
+
+        <!-- INVOLVED STUDENTS -->
+        <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-bold text-slate-700">Olaya Karışan Öğrenciler (Fail / Mağdur / Tanık)</label>
+            <button type="button" id="btnAddInvolvedStudentRow" class="text-xs font-semibold text-[#1B365D] hover:underline">+ Öğrenci Ekle</button>
+          </div>
+          <div id="involvedStudentsContainer" class="space-y-2"></div>
+        </div>
+
+        <!-- SMART MEB REGULATION SELECTOR -->
+        <div class="p-3.5 bg-blue-50/50 rounded-xl border border-blue-200 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="text-xs font-bold text-[#1B365D]">Akıllı MEB Yönetmelik Seçici (Madde 164)</label>
+            <span id="selectedRegApproval" class="text-[11px] font-semibold px-2 py-0.5 rounded bg-white border border-blue-200 text-blue-800">Onay: Okul Müdürü</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <select id="regCategorySelect" name="cezaTuru" class="px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white">
+              <option value="kinama">1. Kınama (-10 Puan)</option>
+              <option value="uzaklastirma">2. Okuldan Kısa Süreli Uzaklaştırma (-20 Puan)</option>
+              <option value="okul_degistirme">3. Okul Değiştirme (-40 Puan)</option>
+              <option value="orgun_disi">4. Örgün Eğitim Dışına Çıkarma (-80 Puan)</option>
+            </select>
+            <input id="regSearchInput" type="text" placeholder="Madde içinde anahtar kelime ara (örn: kopya, kavga)..." class="px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white" />
+          </div>
+          <select id="regClauseSelect" name="maddeKodu" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"></select>
+          <div id="suspensionDaysWrap" class="hidden flex items-center gap-3 pt-1">
+            <label class="text-xs font-semibold text-slate-700">Uzaklaştırma Süresi (1–5 Gün):</label>
+            <input name="uzaklastirmaGun" type="number" min="1" max="5" value="2" class="w-20 px-2.5 py-1 text-sm border border-slate-200 rounded-lg bg-white" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Olay Özeti</label>
+          <textarea name="ozet" rows="3" required placeholder="Olayın gelişimini nesnel ve resmi dille özetleyin..." class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"></textarea>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Hafifletici / Ağırlaştırıcı Nedenler</label>
+            <input name="nedenler" type="text" placeholder="Örn: İlk defa işlemesi, pişmanlık göstermesi / Tekerrür" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Kurul Karar Durumu</label>
+            <select name="kararDurumu" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white">
+              <option value="İncelemede">İncelemede (Karar Bekliyor)</option>
+              <option value="Kınama">Kınama Cezası (-10 Puan)</option>
+              <option value="Kısa Süreli Uzaklaştırma">Kısa Süreli Uzaklaştırma (-20 Puan)</option>
+              <option value="Okul Değiştirme">Okul Değiştirme (-40 Puan)</option>
+              <option value="Örgün Eğitim Dışına Çıkarma">Örgün Eğitim Dışına Çıkarma (-80 Puan)</option>
+              <option value="Toplum Hizmetine Yönlendirme">Toplum Hizmetine Yönlendirme (Kınama Yerine)</option>
+              <option value="Ceza Verilmesine Yer Olmadığına">Ceza Verilmesine Yer Olmadığına</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+          <button type="button" data-close-modal="caseModal" class="px-4 py-2 rounded-lg border border-slate-200 text-slate-700 text-sm font-medium hover:bg-slate-50">İptal</button>
+          <button type="submit" class="px-5 py-2 rounded-lg bg-[#1B365D] hover:bg-[#0F2342] text-white text-sm font-semibold transition-colors">Dosyayı Kaydet</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD STUDENT -->
+  <div id="studentModal" class="no-print hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">Yeni Öğrenci Ekle</h3>
+        <button type="button" data-close-modal="studentModal" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="studentForm" class="p-6 space-y-3.5">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Okul No</label>
+            <input name="okulNo" type="text" required placeholder="Örn: 412" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Sınıf / Şube</label>
+            <input name="sinif" type="text" required placeholder="Örn: 10-A" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Ad Soyad</label>
+          <input name="adSoyad" type="text" required placeholder="Öğrencinin adı soyadı" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Veli Adı Soyadı</label>
+          <input name="veliAdi" type="text" required placeholder="Veli adı soyadı" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Veli Telefonu</label>
+          <input name="veliTel" type="text" required placeholder="05XX XXX XX XX" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" data-close-modal="studentModal" class="px-4 py-2 rounded-lg border border-slate-200 text-slate-700 text-sm">İptal</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-[#1B365D] text-white text-sm font-semibold">Kaydet</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: STUDENT PROFILE & GUIDANCE NOTES -->
+  <div id="studentProfileModal" class="no-print hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 id="profileStudentName" class="text-base font-bold text-slate-900">Öğrenci Profili</h3>
+          <p id="profileStudentMeta" class="text-xs text-slate-500"></p>
+        </div>
+        <button type="button" data-close-modal="studentProfileModal" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="studentProfileBody" class="p-6 overflow-y-auto space-y-5"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: ROLE SWITCH / PIN LOCK -->
+  <div id="roleModal" class="no-print hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full overflow-hidden">
+      <div class="px-6 py-4 bg-[#0F2342] text-white flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="shield" class="w-5 h-5 text-red-400"></i>
+          <h3 class="text-sm font-bold">Yetki Değiştir / KVKK Giriş</h3>
+        </div>
+        <button type="button" data-close-modal="roleModal" class="p-1 rounded hover:bg-white/10">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form id="roleForm" class="p-6 space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Kullanıcı Rolü</label>
+          <select name="role" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white">
+            <option value="idare">İdare (Tam Yetki — Varsayılan PIN: 1234)</option>
+            <option value="kurul">Kurul / Rehberlik (Görüntüleme &amp; Not — PIN: 0000)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">PIN Kodu</label>
+          <input name="pin" type="password" required placeholder="PIN kodunu girin" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" />
+        </div>
+        <div id="roleErrorMsg" class="hidden text-xs text-red-600 font-medium"></div>
+        <button type="submit" class="w-full py-2.5 rounded-lg bg-[#1B365D] hover:bg-[#0F2342] text-white text-sm font-semibold transition-colors">
+          Giriş Yap
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: CONFIRMATION -->
+  <div id="confirmModal" class="no-print hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 space-y-4">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-full bg-red-50 text-red-600 flex items-center justify-center shrink-0">
+          <i data-lucide="alert-circle" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 id="confirmTitle" class="text-sm font-bold text-slate-900">Onay Gerekiyor</h3>
+          <p id="confirmMessage" class="text-xs text-slate-600 mt-1"></p>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button type="button" id="btnConfirmCancel" class="px-4 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50">Vazgeç</button>
+        <button type="button" id="btnConfirmOk" class="px-4 py-2 rounded-lg bg-[#B91C1C] hover:bg-red-800 text-white text-xs font-semibold">Onayla</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'meb_disiplin_sistemi_v1';
+
+      // MEB Ortaöğretim Kurumları Yönetmeliği Madde 164 (Tam Güncel Veritabanı)
+      const MEB_REGULATIONS = {
+        kinama: {
+          label: 'Kınama',
+          points: 10,
+          approval: 'Okul Müdürü',
+          appealBody: 'İlçe Öğrenci Disiplin Kurulu',
+          clauses: [
+            { code: '164/1-a', text: 'Okulu, okul eşyasını ve çevresini kirletmek.' },
+            { code: '164/1-b', text: 'Okul yönetimi veya öğretmenler tarafından verilen eğitim ve öğretime ilişkin görevleri yapmamak.' },
+            { code: '164/1-c', text: 'Kılık-kıyafete ilişkin mevzuat hükümlerine uymamak.' },
+            { code: '164/1-ç', text: 'Tütün ve tütün mamullerini bulundurmak veya kullanmak.' },
+            { code: '164/1-d', text: 'Başkasına ait eşyayı izinsiz almak veya kullanmak.' },
+            { code: '164/1-e', text: 'Yalan söylemek.' },
+            { code: '164/1-f', text: 'Okula geldiği hâlde özürsüz eğitim ve öğretim faaliyetlerine, törenlere, sosyal etkinliklere ve okul pansiyonlarında etüde katılmamak, geç katılmak veya bunlardan erken ayrılmak.' },
+            { code: '164/1-g', text: 'Okul kütüphanesi, atölye, laboratuvar, pansiyon veya diğer bölümlerden aldığı kitap, araç-gereç ve malzemeyi eksik vermek veya kötü kullanmak.' },
+            { code: '164/1-ğ', text: 'Okul yöneticilerine, öğretmenlerine, çalışanlarına ve arkadaşlarına kaba ve saygısız davranmak.' },
+            { code: '164/1-h', text: 'Dersin ve ders dışı eğitim faaliyetlerinin akışını ve düzenini bozacak davranışlarda bulunmak.' },
+            { code: '164/1-ı', text: 'Kopya çekmek veya çekilmesine yardımcı olmak.' },
+            { code: '164/1-i', text: 'Yatılı okullarda pansiyona geç gelmek.' },
+            { code: '164/1-j', text: 'Müstehcen veya yasaklanmış araç, gereç ve dokümanları okula ve okula bağlı yerlere sokmak veya yanında bulundurmak.' },
+            { code: '164/1-k', text: 'Kumar oynamaya yarayan araç-gereç ve doküman bulundurmak.' },
+            { code: '164/1-l', text: 'Bilişim araçlarını öğretmenler kurulunca belirlenen usul ve esaslara aykırı şekilde kullanmak.' },
+            { code: '164/1-m', text: 'Alınan sağlık ve güvenlik tedbirlerine uymamak.' },
+            { code: '164/1-n', text: 'Ders saatleri içinde öğretmenin bilgisi ve kontrolü dışında bilişim araçlarını açık tutarak dersin akışını bozmak.' },
+            { code: '164/1-o', text: 'Eğitim ortamlarında; dersler arası ile öğle arası dinlenme sürelerinde okul yönetiminin izni dışında bilişim araçlarını yanında bulundurmak ve kullanmak.' }
+          ]
+        },
+        uzaklastirma: {
+          label: 'Okuldan Kısa Süreli Uzaklaştırma (1-5 Gün)',
+          points: 20,
+          approval: 'Okul Müdürü',
+          appealBody: 'İlçe Öğrenci Disiplin Kurulu',
+          clauses: [
+            { code: '164/2-a', text: 'Okul yöneticilerine, öğretmenlerine, çalışanlarına ve arkadaşlarına karşı okul içinde ve dışında sözle, davranışla veya sosyal medya üzerinden hakaret etmek, hakareti paylaşmak, yaymak veya başkalarını bu davranışa kışkırtmak.' },
+            { code: '164/2-b', text: 'Pansiyonun düzenini bozmak, pansiyonu terk etmek, gece izinsiz dışarıda kalmak.' },
+            { code: '164/2-c', text: 'Kişileri veya grupları dil, ırk, cinsiyet, siyasi düşünce, felsefi ve dini inançlarına göre ayırmayı, kınamayı, kötülemeyi amaçlayan davranışlarda bulunmak veya ayrımcılığı körükleyici semboller taşımak.' },
+            { code: '164/2-ç', text: 'İzinsiz gösteri, etkinlik ve toplantı düzenlemek, bu tür gösteri, etkinlik ve toplantılara katılmak.' },
+            { code: '164/2-d', text: 'Her türlü ortamda kumar oynamak veya oynatmak.' },
+            { code: '164/2-e', text: 'Okul kurallarının uygulanmasını ve öğrencilere verilen görevlerin yapılmasını engellemek.' },
+            { code: '164/2-f', text: 'Okul yöneticilerine, öğretmenlerine, çalışanlarına, arkadaşlarına ve eğitim ortamlarında bulunan diğer kişilere hakaret etmek.' },
+            { code: '164/2-g', text: 'Müstehcen veya yasaklanmış araç, gereç, doküman ve benzerlerini eğitim ortamlarına sokmak veya yanında bulundurmak, paylaşmak, dağıtmak, duvarlara ve diğer yerlere asmak, yapıştırmak, yazmak.' },
+            { code: '164/2-ğ', text: 'Bilişim araçları veya sosyal medya yoluyla eğitim ve öğretim faaliyetlerine ve kişilere zarar vermek.' },
+            { code: '164/2-h', text: 'Okula geldiği hâlde özürsüz eğitim ve öğretim faaliyetlerine, törenlere ve diğer sosyal etkinliklere katılmamayı, geç katılmayı veya erken ayrılmayı alışkanlık hâline getirmek.' },
+            { code: '164/2-ı', text: 'Kavga etmek, başkalarına fiili şiddet uygulamak.' },
+            { code: '164/2-i', text: 'Okul binası, eklenti ve donanımlarına, arkadaşlarının araç-gerecine siyasi, ideolojik veya müstehcen amaçlı yazılar yazmak, resim veya semboller çizmek.' },
+            { code: '164/2-j', text: 'Toplu kopya çekmek veya çekilmesine yardımcı olmak.' },
+            { code: '164/2-k', text: 'Sarhoşluk veren zararlı maddeleri bulundurmak veya kullanmak.' },
+            { code: '164/2-l', text: 'Millî ve manevi değerlere, genel ahlak ve adaba uygun olmayan tutum ve davranışlarda bulunmak.' },
+            { code: '164/2-m', text: 'Okul personelinin taşınır veya taşınmaz malına zarar vermek ve/veya malını tahrip etmek.' }
+          ]
+        },
+        okul_degistirme: {
+          label: 'Okul Değiştirme',
+          points: 40,
+          approval: 'İlçe Öğrenci Disiplin Kurulu',
+          appealBody: 'İl Öğrenci Disiplin Kurulu',
+          clauses: [
+            { code: '164/3-a', text: 'Türk Bayrağına, ülkeyi, milleti ve devleti temsil eden sembollere saygısızlık etmek.' },
+            { code: '164/3-b', text: 'Millî ve manevi değerleri söz, yazı, resim veya başka bir şekilde aşağılamak; bu değerlere küfür ve hakaret etmek.' },
+            { code: '164/3-c', text: 'Okul çalışanlarının görevlerini yapmalarına engel olmak.' },
+            { code: '164/3-ç', text: 'Hırsızlık yapmak, yaptırmak ve yapılmasına yardımcı olmak.' },
+            { code: '164/3-d', text: 'Okulla ilişkisi olmayan kişileri, okulda veya eklentilerinde barındırmak.' },
+            { code: '164/3-e', text: 'Resmî belgelerde değişiklik yapmak; sahte belge düzenlemek ve kullanmak ve başkalarını yararlandırmak.' },
+            { code: '164/3-f', text: 'Okul sınırları içinde herhangi bir yeri, izinsiz olarak eğitim ve öğretim amaçları dışında kullanmak veya kullanılmasına yardımcı olmak.' },
+            { code: '164/3-g', text: 'Okula ait taşınır veya taşınmaz mallara zarar vermek.' },
+            { code: '164/3-ğ', text: 'Ders, sınav, uygulama ve diğer faaliyetlerin yapılmasını engellemek veya arkadaşlarını bu eylemlere katılmaya kışkırtmak.' },
+            { code: '164/3-h', text: 'Eğitim ve öğretim ortamına yaralayıcı, öldürücü silah ve patlayıcı madde ile her türlü aletleri getirmek veya bunları bulundurmak.' },
+            { code: '164/3-ı', text: 'Zor kullanarak veya tehditle kopya çekmek veya çekilmesini sağlamak.' },
+            { code: '164/3-i', text: 'Bağımlılık yapan zararlı maddeleri bulundurmak veya kullanmak.' },
+            { code: '164/3-j', text: 'Yerine başkasını sınava sokmak, başkasının yerine sınava girmek.' },
+            { code: '164/3-k', text: 'Eğitim ve öğretim ortamında; siyasi ve ideolojik amaçlı eylem düzenlemek, kışkırtmak, düzenlenmiş eylemlere katılmak.' },
+            { code: '164/3-l', text: 'Siyasi partilere, derneklere, sendikalara üye olmak, üye kaydetmek, para toplamak ve bağışta bulunmaya zorlamak.' },
+            { code: '164/3-m', text: 'Bilişim araçları veya sosyal medya yoluyla eğitim ve öğretimi engellemek, kişilere ağır derecede maddi ve manevi zarar vermek.' },
+            { code: '164/3-n', text: 'İzin almadan okulla ilgili bilgi vermek, basın toplantısı yapmak, bildiri yayınlamak ve dağıtmak.' },
+            { code: '164/3-o', text: 'Bir kimseyi ya da grubu suç sayılan bir eylemi yapmaya, yalan bildirimde bulunmaya veya suçu yüklenmeye zorlamak.' },
+            { code: '164/3-ö', text: 'Zor kullanarak başkasına ait mal ve eşyaya el koymak, başkalarını bu işleri yapmaya zorlamak.' },
+            { code: '164/3-p', text: 'Genel ahlak ve adaba uygun olmayan, yanlış algı oluşturabilecek tutum ve davranışları alışkanlık hâline getirmek.' },
+            { code: '164/3-r', text: 'Kişilere, arkadaşlarına ve okul çalışanlarına söz ve davranışlarla sarkıntılık yapmak, iftira etmek, sosyal medya yoluyla yaymak.' },
+            { code: '164/3-s', text: 'Pansiyon düzenini bozmayı, pansiyonu terk etmeyi ve gece izinsiz dışarıda kalmayı alışkanlık hâline getirmek.' },
+            { code: '164/3-ş', text: 'Kesici, delici, yaralayıcı ve benzeri aletlerle kendine zarar vermek.' }
+          ]
+        },
+        orgun_disi: {
+          label: 'Örgün Eğitim Dışına Çıkarma',
+          points: 80,
+          approval: 'İl Öğrenci Disiplin Kurulu',
+          appealBody: 'Öğrenci Üst Disiplin Kurulu',
+          clauses: [
+            { code: '164/4-a', text: 'Türk Bayrağına, ülkeyi, milleti ve devleti temsil eden sembollere hakaret etmek.' },
+            { code: '164/4-b', text: 'Türkiye Cumhuriyetinin bölünmez bütünlüğüne ve Anayasal temel ilkelere aykırı ferdi veya toplu eylemler düzenlemek, kışkırtmak veya katılmak.' },
+            { code: '164/4-c', text: 'Kişileri veya grupları dil, ırk, cinsiyet, siyasi düşünce, felsefi ve dini inançlarına göre ayırmayı amaçlayan bölücü ve yıkıcı toplu eylemler düzenlemek veya katılmak.' },
+            { code: '164/4-ç', text: 'Kurul ve komisyonların çalışmasını tehdit veya zor kullanarak engellemek.' },
+            { code: '164/4-d', text: 'Bağımlılık yapan zararlı maddelerin ticaretini yapmak.' },
+            { code: '164/4-e', text: 'Okul ve eklentilerinde güvenlik güçlerince aranan kişileri saklamak ve barındırmak.' },
+            { code: '164/4-f', text: 'Eğitim ve öğretim ortamını işgal etmek.' },
+            { code: '164/4-g', text: 'Okul içinde ve dışında tek veya toplu hâlde okulun yönetici, öğretmen, memur ve diğer personeline karşı saldırıda bulunmak veya kışkırtmak.' },
+            { code: '164/4-ğ', text: 'Okul çalışanlarının görevlerini yapmalarına engel olmak için fiili saldırıda bulunmak ve kışkırtmak.' },
+            { code: '164/4-h', text: 'Okulun taşınır veya taşınmaz mallarını kasıtlı olarak tahrip etmek.' },
+            { code: '164/4-ı', text: 'Yaralayıcı, öldürücü alet, silah, patlayıcı madde veya fiziki güç kullanmak suretiyle bir kimseyi yaralamaya teşebbüs etmek, yaralamak, öldürmek.' },
+            { code: '164/4-i', text: 'Kişi veya kişilere eziyet etmek, işkence yapmak, cinsel istismar ve kanunların suç saydığı fiilleri işlemek.' },
+            { code: '164/4-j', text: 'Çete kurmak, çetede yer almak, yol kesmek, adam kaçırmak, kapkaç, gasp yapmak, fidye ve haraç almak.' },
+            { code: '164/4-k', text: 'Yasa dışı örgütlerin propaganda faaliyetlerini yapmak, eylem düzenlemek, üye olmak veya bağışa zorlamak.' },
+            { code: '164/4-l', text: 'Bilişim araçları veya sosyal medya yoluyla bölücü, yıkıcı, ahlak dışı ve şiddeti özendiren içerikler oluşturmak, çoğaltmak, yaymak.' }
+          ]
+        }
+      };
+
+      const STAGES = [
+        { idx: 0, key: 'kayit', label: 'Olay Kaydı' },
+        { idx: 1, key: 'ifadeAlma', label: 'İfade Alma' },
+        { idx: 2, key: 'savunmaIsteme', label: 'Savunma İsteme' },
+        { idx: 3, key: 'savunmaAlindi', label: 'Savunma Alındı' },
+        { idx: 4, key: 'karar', label: 'Kurul Kararı' },
+        { idx: 5, key: 'teblig', label: 'Veli Tebliği' },
+        { idx: 6, key: 'kesinlesme', label: 'Kesinleşme' }
+      ];
+      const FINAL_STAGE_IDX = STAGES.length - 1;
+
+      function isoDaysOffset(days) {
+        const d = new Date();
+        d.setDate(d.getDate() + days);
+        return d.toISOString().slice(0, 10);
+      }
+
+      function createDefaultState() {
+        return {
+          school: {
+            il: 'SİİRT',
+            ilce: 'MERKEZ',
+            okulAdi: 'Evliya Çelebi Ticaret Mesleki ve Teknik Anadolu Lisesi',
+            mudur: 'Burhan DURGUN',
+            kurulBaskani: 'Ahmet BATUR (Müdür Yardımcısı)',
+            uyeler: 'Ayşe Demir (Matematik Öğrt.), Hasan Çelik (Türk Dili ve Ed. Öğrt.), Zeynep Arslan (Okul Öğrenci Temsilcisi)',
+            rehberOgretmen: 'Halil İbrahim CİNPOLAT (PDR)',
+            yazismaKodu: 'E-56041298-310.05',
+            egitimYili: '2026-2027',
+            adminPin: '1234',
+            kurulPin: '0000',
+            cloudUrl: '',
+            cloudKey: ''
+          },
+          students: [
+            { id: 'st1', okulNo: '104', adSoyad: 'Kerem Aydın', sinif: '10-A', veliAdi: 'Mustafa Aydın', veliTel: '0532 411 22 10', rehberlikNotlari: [{ id: 'rn1', tarih: isoDaysOffset(-5), yazar: 'Halil İbrahim CİNPOLAT (PDR)', not: 'Öğrenci ile öfke kontrolü ve ders içi iletişim üzerine bireysel görüşme yapıldı.' }] },
+            { id: 'st2', okulNo: '218', adSoyad: 'Emirhan Koç', sinif: '11-B', veliAdi: 'Hüseyin Koç', veliTel: '0542 318 44 90', rehberlikNotlari: [] },
+            { id: 'st3', okulNo: '305', adSoyad: 'Yusuf Şahin', sinif: '10-A', veliAdi: 'İbrahim Şahin', veliTel: '0505 621 19 33', rehberlikNotlari: [] },
+            { id: 'st4', okulNo: '142', adSoyad: 'Ece Karaca', sinif: '9-C', veliAdi: 'Selma Karaca', veliTel: '0533 882 14 07', rehberlikNotlari: [{ id: 'rn2', tarih: isoDaysOffset(-12), yazar: 'Halil İbrahim CİNPOLAT (PDR)', not: 'Sınav kaygısı konusunda rehberlik desteği planlandı.' }] },
+            { id: 'st5', okulNo: '419', adSoyad: 'Burak Öztürk', sinif: '11-B', veliAdi: 'Kemal Öztürk', veliTel: '0535 709 66 21', rehberlikNotlari: [] },
+            { id: 'st6', okulNo: '511', adSoyad: 'Elif Naz Polat', sinif: '12-A', veliAdi: 'Derya Polat', veliTel: '0544 912 38 55', rehberlikNotlari: [] },
+            { id: 'st7', okulNo: '267', adSoyad: 'Mert Can Kılıç', sinif: '10-C', veliAdi: 'Orhan Kılıç', veliTel: '0536 205 77 48', rehberlikNotlari: [] },
+            { id: 'st8', okulNo: '389', adSoyad: 'Zehra Aksoy', sinif: '9-A', veliAdi: 'Nermin Aksoy', veliTel: '0507 490 12 64', rehberlikNotlari: [] }
+          ],
+          cases: [
+            {
+              id: 'cs1',
+              dosyaNo: '2026-D001',
+              olayTarihi: isoDaysOffset(-6),
+              olaySaati: '10:20',
+              olayYeri: '10-A Sınıfı',
+              ogrenciler: [
+                { studentId: 'st1', rol: 'Fail' },
+                { studentId: 'st3', rol: 'Tanık' }
+              ],
+              ozet: 'Matematik dersinde öğretmenin uyarısına rağmen cep telefonunu açık tutarak dersin akışını bozma ve öğretmene kaba ifadeler kullanma.',
+              maddeKodu: '164/1-n',
+              cezaTuru: 'kinama',
+              uzaklastirmaGun: 0,
+              nedenler: 'İlk defa disiplin kuruluna sevk edilmesi, rehberlik görüşmesinde pişmanlık beyan etmesi.',
+              kararDurumu: 'İncelemede',
+              asama: 2,
+              tarihler: {
+                kayit: isoDaysOffset(-6),
+                ifadeAlma: isoDaysOffset(-6),
+                savunmaIsteme: isoDaysOffset(-5),
+                savunmaAlindi: '',
+                karar: '',
+                teblig: '',
+                kesinlesme: ''
+              },
+              olusturmaTarihi: new Date().toISOString()
+            },
+            {
+              id: 'cs2',
+              dosyaNo: '2026-D002',
+              olayTarihi: isoDaysOffset(-14),
+              olaySaati: '12:45',
+              olayYeri: 'Okul Bahçesi',
+              ogrenciler: [
+                { studentId: 'st2', rol: 'Fail' },
+                { studentId: 'st5', rol: 'Mağdur' }
+              ],
+              ozet: 'Öğle arasında okul bahçesinde sözlü tartışmanın büyümesi sonucu arkadaşına fiili müdahalede bulunma ve kavga etme.',
+              maddeKodu: '164/2-ı',
+              cezaTuru: 'uzaklastirma',
+              uzaklastirmaGun: 2,
+              nedenler: 'Olayın diğer öğrenciler önünde gerçekleşmesi; ancak öğrencinin zarar giderme ve özür dileme iradesi göstermesi.',
+              kararDurumu: 'Kısa Süreli Uzaklaştırma',
+              asama: 5,
+              tarihler: {
+                kayit: isoDaysOffset(-14),
+                ifadeAlma: isoDaysOffset(-14),
+                savunmaIsteme: isoDaysOffset(-13),
+                savunmaAlindi: isoDaysOffset(-10),
+                karar: isoDaysOffset(-6),
+                teblig: isoDaysOffset(-3),
+                kesinlesme: ''
+              },
+              olusturmaTarihi: new Date().toISOString()
+            },
+            {
+              id: 'cs3',
+              dosyaNo: '2026-D003',
+              olayTarihi: isoDaysOffset(-38),
+              olaySaati: '09:15',
+              olayYeri: '9-C Sınıfı',
+              ogrenciler: [
+                { studentId: 'st4', rol: 'Fail' }
+              ],
+              ozet: 'Tarih yazılı sınavı esnasında sıranın altında ders notları bulundurarak kopya çekmeye teşebbüs ve kopya çekme.',
+              maddeKodu: '164/1-ı',
+              cezaTuru: 'kinama',
+              uzaklastirmaGun: 0,
+              nedenler: 'Öğrencinin hatasını kabul etmesi ve ilk ihlali olması.',
+              kararDurumu: 'Kınama',
+              asama: 6,
+              tarihler: {
+                kayit: isoDaysOffset(-38),
+                ifadeAlma: isoDaysOffset(-38),
+                savunmaIsteme: isoDaysOffset(-37),
+                savunmaAlindi: isoDaysOffset(-34),
+                karar: isoDaysOffset(-30),
+                teblig: isoDaysOffset(-28),
+                kesinlesme: isoDaysOffset(-20)
+              },
+              olusturmaTarihi: new Date().toISOString()
+            },
+            {
+              id: 'cs4',
+              dosyaNo: '2026-D004',
+              olayTarihi: isoDaysOffset(-2),
+              olaySaati: '14:10',
+              olayYeri: 'Bilişim Laboratuvarı',
+              ogrenciler: [
+                { studentId: 'st7', rol: 'Fail' },
+                { studentId: 'st6', rol: 'Tanık' }
+              ],
+              ozet: 'Laboratuvardaki bilgisayar donanımına kasıtlı zarar verme girişimi ve uyarıları dikkate almama.',
+              maddeKodu: '164/1-g',
+              cezaTuru: 'kinama',
+              uzaklastirmaGun: 0,
+              nedenler: 'İnceleme aşamasında.',
+              kararDurumu: 'İncelemede',
+              asama: 0,
+              tarihler: {
+                kayit: isoDaysOffset(-2),
+                ifadeAlma: '',
+                savunmaIsteme: '',
+                savunmaAlindi: '',
+                karar: '',
+                teblig: '',
+                kesinlesme: ''
+              },
+              olusturmaTarihi: new Date().toISOString()
+            }
+          ],
+          logs: [
+            { id: 'lg1', tarih: new Date().toISOString(), rol: 'İdare', islem: 'Sistem Başlatıldı', detay: 'MEB Ortaöğretim Kurumları Yönetmeliği uyumlu örnek veriler yüklendi.' }
+          ]
+        };
+      }
+
+      let state = loadState();
+      let currentRole = 'idare'; // 'idare' | 'kurul'
+      let activeView = 'dashboard';
+      let charts = { penalty: null, classChart: null, monthly: null };
+      let confirmCallback = null;
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.school && Array.isArray(parsed.students) && Array.isArray(parsed.cases)) {
+              if (parsed.school.okulAdi === 'Atatürk Anadolu Lisesi') {
+                parsed.school.okulAdi = 'Evliya Çelebi Ticaret Mesleki ve Teknik Anadolu Lisesi';
+                parsed.school.mudur = 'Burhan DURGUN';
+                parsed.school.kurulBaskani = 'Ahmet BATUR (Müdür Yardımcısı)';
+                parsed.school.rehberOgretmen = 'Halil İbrahim CİNPOLAT (PDR)';
+              }
+              parsed.cases.forEach(c => {
+                if (!c.tarihler) c.tarihler = {};
+                if (typeof c.tarihler.ifadeAlma === 'undefined') {
+                  c.tarihler.ifadeAlma = c.asama >= 1 ? (c.tarihler.kayit || '') : '';
+                  if (c.asama >= 1) c.asama = Math.min(6, c.asama + 1);
+                }
+              });
+              return parsed;
+            }
+          }
+        } catch (e) {
+          // Canvas sandbox fallback
+        }
+        return createDefaultState();
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {
+          // Ignore storage quota / sandbox restrictions
+        }
+      }
+
+      function addLog(islem, detay) {
+        state.logs.unshift({
+          id: 'lg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          tarih: new Date().toISOString(),
+          rol: currentRole === 'idare' ? 'İdare' : 'Kurul/Rehberlik',
+          islem: islem,
+          detay: detay
+        });
+        if (state.logs.length > 200) state.logs.length = 200;
+        saveState();
+      }
+
+      function showToast(msg, type) {
+        const container = document.getElementById('toastContainer');
+        const el = document.createElement('div');
+        const colors = {
+          success: 'bg-emerald-700 text-white',
+          error: 'bg-red-700 text-white',
+          info: 'bg-[#1B365D] text-white'
+        };
+        el.className = (colors[type] || colors.info) + ' px-4 py-3 rounded-xl shadow-lg text-xs font-medium flex items-center gap-2 transition-opacity';
+        el.textContent = msg;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          setTimeout(() => el.remove(), 220);
+        }, 3200);
+      }
+
+      function openConfirm(title, message, onOk) {
+        document.getElementById('confirmTitle').textContent = title;
+        document.getElementById('confirmMessage').textContent = message;
+        confirmCallback = onOk;
+        document.getElementById('confirmModal').classList.remove('hidden');
+      }
+
+      function requireAdmin() {
+        if (currentRole !== 'idare') {
+          showToast('Bu işlem yalnızca İdare (Tam Yetki) rolü ile yapılabilir.', 'error');
+          return false;
+        }
+        return true;
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function formatDateTR(iso) {
+        if (!iso) return '—';
+        const parts = iso.slice(0, 10).split('-');
+        if (parts.length !== 3) return iso;
+        return parts[2] + '.' + parts[1] + '.' + parts[0];
+      }
+
+      function formatDateTimeTR(iso) {
+        if (!iso) return '—';
+        const d = new Date(iso);
+        if (isNaN(d.getTime())) return iso;
+        return d.toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' });
+      }
+
+      function addCalendarDays(iso, days) {
+        const d = new Date(iso + 'T12:00:00');
+        d.setDate(d.getDate() + days);
+        return d;
+      }
+
+      function addBusinessDays(iso, businessDays) {
+        const d = new Date(iso + 'T12:00:00');
+        let added = 0;
+        while (added < businessDays) {
+          d.setDate(d.getDate() + 1);
+          const day = d.getDay();
+          if (day !== 0 && day !== 6) added++;
+        }
+        return d;
+      }
+
+      function diffDaysFromToday(targetDate) {
+        const today = new Date();
+        today.setHours(12, 0, 0, 0);
+        const t = new Date(targetDate);
+        t.setHours(12, 0, 0, 0);
+        return Math.round((t.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+      }
+
+      function getCaseDeadlineInfo(c) {
+        if (c.asama >= FINAL_STAGE_IDX) {
+          return { status: 'done', label: 'Kesinleşti', badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200', daysLeft: 999, detail: 'Süreç tamamlandı' };
+        }
+        if (c.asama === 2 && c.tarihler && c.tarihler.savunmaIsteme) {
+          const due = addCalendarDays(c.tarihler.savunmaIsteme, 7);
+          const left = diffDaysFromToday(due);
+          if (left < 0) return { status: 'overdue', label: 'Savunma Süresi Geçti (' + Math.abs(left) + ' gün)', badgeClass: 'bg-red-50 text-red-700 border-red-200', daysLeft: left, detail: 'Son gün: ' + formatDateTR(due.toISOString().slice(0, 10)) };
+          if (left <= 2) return { status: 'urgent', label: 'Savunma İçin Son ' + left + ' Gün', badgeClass: 'bg-amber-50 text-amber-800 border-amber-200', daysLeft: left, detail: '7 günlük yasal süre: ' + formatDateTR(due.toISOString().slice(0, 10)) };
+          return { status: 'ok', label: 'Savunma: ' + left + ' Gün Kaldı', badgeClass: 'bg-blue-50 text-blue-700 border-blue-200', daysLeft: left, detail: 'Son gün: ' + formatDateTR(due.toISOString().slice(0, 10)) };
+        }
+        if (c.asama >= FINAL_STAGE_IDX && c.tarihler && c.tarihler.teblig) {
+          const due = addBusinessDays(c.tarihler.teblig, 5);
+          const left = diffDaysFromToday(due);
+          if (left < 0) return { status: 'overdue', label: 'İtiraz Süresi Doldu (Kesinleştirmeye Hazır)', badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200', daysLeft: left, detail: '5 iş günü itiraz süresi doldu (' + formatDateTR(due.toISOString().slice(0, 10)) + ')' };
+          if (left <= 2) return { status: 'urgent', label: 'Veli İtirazı: Son ' + left + ' Gün', badgeClass: 'bg-amber-50 text-amber-800 border-amber-200', daysLeft: left, detail: '5 iş günü bitişi: ' + formatDateTR(due.toISOString().slice(0, 10)) };
+          return { status: 'ok', label: 'İtiraz Süreci: ' + left + ' Gün Kaldı', badgeClass: 'bg-indigo-50 text-indigo-700 border-indigo-200', daysLeft: left, detail: '5 iş günü bitişi: ' + formatDateTR(due.toISOString().slice(0, 10)) };
+        }
+        // Kurul karar süresi (10 iş günü)
+        const baseDate = (c.tarihler && c.tarihler.kayit) || c.olayTarihi;
+        if (baseDate && c.asama < 4) {
+          const due = addBusinessDays(baseDate, 10);
+          const left = diffDaysFromToday(due);
+          if (left < 0) return { status: 'overdue', label: 'Kurul 10 İş Günü Süresi Aşıldı', badgeClass: 'bg-red-50 text-red-700 border-red-200', daysLeft: left, detail: 'Yasal karar süresi: ' + formatDateTR(due.toISOString().slice(0, 10)) };
+          if (left <= 3) return { status: 'urgent', label: 'Kurul Kararına ' + left + ' Gün', badgeClass: 'bg-amber-50 text-amber-800 border-amber-200', daysLeft: left, detail: '10 iş günü sınırı: ' + formatDateTR(due.toISOString().slice(0, 10)) };
+          return { status: 'ok', label: 'Süreç Normal (' + left + ' gün)', badgeClass: 'bg-slate-100 text-slate-700 border-slate-200', daysLeft: left, detail: '10 iş günü sınırı: ' + formatDateTR(due.toISOString().slice(0, 10)) };
+        }
+        return { status: 'ok', label: 'İşlemde', badgeClass: 'bg-slate-100 text-slate-700 border-slate-200', daysLeft: 10, detail: 'Veli tebliği bekleniyor' };
+      }
+
+      function getPenaltyPointsFromDecision(kararDurumu) {
+        if (kararDurumu === 'Kınama') return 10;
+        if (kararDurumu === 'Kısa Süreli Uzaklaştırma') return 20;
+        if (kararDurumu === 'Okul Değiştirme') return 40;
+        if (kararDurumu === 'Örgün Eğitim Dışına Çıkarma') return 80;
+        return 0;
+      }
+
+      function computeStudentScore(studentId) {
+        let score = 100;
+        state.cases.forEach(c => {
+          const isFail = (c.ogrenciler || []).some(o => o.studentId === studentId && o.rol === 'Fail');
+          if (isFail) {
+            score -= getPenaltyPointsFromDecision(c.kararDurumu);
+          }
+        });
+        return Math.max(0, score);
+      }
+
+      function getStudentById(id) {
+        return state.students.find(s => s.id === id) || null;
+      }
+
+      function findClauseInfo(code) {
+        for (const catKey of Object.keys(MEB_REGULATIONS)) {
+          const cat = MEB_REGULATIONS[catKey];
+          const found = cat.clauses.find(cl => cl.code === code);
+          if (found) return { categoryKey: catKey, category: cat, clause: found };
+        }
+        return { categoryKey: 'kinama', category: MEB_REGULATIONS.kinama, clause: { code: code || '164/1', text: 'Yönetmelik maddesi belirtilmedi.' } };
+      }
+
+      // VIEW SWITCHING
+      const VIEW_META = {
+        dashboard: { title: 'Genel Bakış', subtitle: 'MEB Ortaöğretim Kurumları Yönetmeliği Uyumlu Disiplin Takip Paneli' },
+        cases: { title: 'Olaylar ve Yasal Süreçler', subtitle: 'Akıllı Madde 164 seçici ve 6 aşamalı usul takipçisi' },
+        students: { title: 'Öğrenciler ve e-Okul Aktarım', subtitle: 'Toplu Excel/CSV içe aktarma ve dinamik davranış puanı takibi' },
+        documents: { title: 'Resmi Evrak Üretici (A4)', subtitle: 'Resmi Yazışma Kurallarına uygun tek tıkla A4 Yazdır / PDF / Word çıktısı' },
+        reports: { title: 'Dönem Sonu Kurul Özet Raporu', subtitle: 'Kurul kararları, ceza dağılımı ve dönem sonu döküm tablosu' },
+        settings: { title: 'Okul Ayarları, KVKK ve Bulut', subtitle: 'Okul künyesi, yetki PIN yönetimi, işlem günlüğü ve yedekleme' }
+      };
+
+      function switchView(viewName) {
+        activeView = viewName;
+        document.querySelectorAll('main > section').forEach(sec => {
+          sec.classList.toggle('hidden', sec.id !== 'view-' + viewName);
+        });
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+          const isActive = btn.getAttribute('data-view') === viewName;
+          btn.classList.toggle('bg-white/15', isActive);
+          btn.classList.toggle('text-white', isActive);
+          btn.classList.toggle('text-slate-300', !isActive);
+          btn.classList.toggle('hover:bg-white/10', !isActive);
+        });
+        const meta = VIEW_META[viewName] || VIEW_META.dashboard;
+        document.getElementById('pageTitle').textContent = meta.title;
+        document.getElementById('pageSubtitle').textContent = meta.subtitle;
+        closeMobileNav();
+        renderAll();
+      }
+
+      function openMobileNav() {
+        document.getElementById('mobileDrawerBackdrop').classList.remove('hidden');
+        document.getElementById('mobileDrawer').classList.remove('hidden');
+        document.getElementById('mobileDrawer').classList.add('flex');
+      }
+
+      function closeMobileNav() {
+        document.getElementById('mobileDrawerBackdrop').classList.add('hidden');
+        document.getElementById('mobileDrawer').classList.add('hidden');
+        document.getElementById('mobileDrawer').classList.remove('flex');
+      }
+
+      // RENDER ROLE & HEADER
+      function renderRoleUI() {
+        const isAdmin = currentRole === 'idare';
+        document.getElementById('sidebarSchoolName').textContent = state.school.okulAdi;
+        document.getElementById('navCaseBadge').textContent = state.cases.filter(c => c.asama < FINAL_STAGE_IDX).length;
+
+        const sidebarBadge = document.getElementById('sidebarRoleBadge');
+        sidebarBadge.textContent = isAdmin ? 'İdare (Tam)' : 'Kurul / PDR';
+        sidebarBadge.className = isAdmin
+          ? 'px-2 py-0.5 rounded-full font-semibold bg-emerald-500/20 text-emerald-300'
+          : 'px-2 py-0.5 rounded-full font-semibold bg-amber-500/20 text-amber-200';
+
+        document.getElementById('topRoleText').textContent = isAdmin ? 'İdare (Tam Yetki)' : 'Kurul / Rehberlik (Salt Okunur & Not)';
+        const pill = document.getElementById('topRolePill');
+        pill.className = isAdmin
+          ? 'hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200'
+          : 'hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200';
+      }
+
+      // RENDER DASHBOARD
+      function renderDashboard() {
+        const totalCases = state.cases.length;
+        const activeCases = state.cases.filter(c => c.asama < FINAL_STAGE_IDX).length;
+        const urgentCases = state.cases.filter(c => {
+          const dl = getCaseDeadlineInfo(c);
+          return c.asama < FINAL_STAGE_IDX && (dl.status === 'overdue' || dl.status === 'urgent');
+        });
+        const totalStudents = state.students.length;
+        const avgScore = totalStudents > 0
+          ? Math.round(state.students.reduce((acc, s) => acc + computeStudentScore(s.id), 0) / totalStudents)
+          : 100;
+
+        document.getElementById('kpiTotalCases').textContent = totalCases;
+        document.getElementById('kpiActiveCases').textContent = activeCases;
+        document.getElementById('kpiUrgentDeadlines').textContent = urgentCases.length;
+        document.getElementById('kpiTotalStudents').textContent = totalStudents;
+        document.getElementById('kpiAvgScore').textContent = 'Ort. davranış puanı: ' + avgScore + ' / 100';
+
+        // Deadlines panel
+        const dlContainer = document.getElementById('dashboardDeadlinesList');
+        const activeList = state.cases.filter(c => c.asama < FINAL_STAGE_IDX).map(c => ({ c, dl: getCaseDeadlineInfo(c) }))
+          .sort((a, b) => a.dl.daysLeft - b.dl.daysLeft);
+
+        if (activeList.length === 0) {
+          dlContainer.innerHTML = '<div class="text-sm text-slate-500 py-4 text-center">Aktif takip bekleyen yasal süre bulunmuyor.</div>';
+        } else {
+          dlContainer.innerHTML = activeList.map(({ c, dl }) => {
+            const failObj = (c.ogrenciler || []).find(o => o.rol === 'Fail') || (c.ogrenciler || [])[0];
+            const st = failObj ? getStudentById(failObj.studentId) : null;
+            const stName = st ? `${st.adSoyad} (${st.sinif})` : 'Öğrenci Belirtilmedi';
+            return `
+              <div class="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50/70">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-xs font-bold text-[#1B365D]">${escapeHtml(c.dosyaNo)}</span>
+                    <span class="text-sm font-semibold text-slate-900">${escapeHtml(stName)}</span>
+                    <span class="text-xs text-slate-500">• Aşama: ${escapeHtml(STAGES[c.asama].label)}</span>
+                  </div>
+                  <div class="text-xs text-slate-600 mt-0.5">${escapeHtml(dl.detail)} — Madde ${escapeHtml(c.maddeKodu)}</div>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-semibold px-2.5 py-1 rounded-full border ${dl.badgeClass}">${escapeHtml(dl.label)}</span>
+                  <button type="button" data-goto-case="${escapeHtml(c.id)}" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-xs font-medium text-slate-700">Dosyaya Git</button>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+
+        renderCharts();
+      }
+
+      function renderCharts() {
+        if (typeof Chart === 'undefined') return;
+
+        // 1. Penalty distribution
+        const penCounts = { Kınama: 0, 'Kısa Süreli Uzaklaştırma': 0, 'Okul Değiştirme': 0, 'Örgün Eğitim Dışı': 0, 'İncelemede / Diğer': 0 };
+        state.cases.forEach(c => {
+          if (c.kararDurumu === 'Kınama') penCounts['Kınama']++;
+          else if (c.kararDurumu === 'Kısa Süreli Uzaklaştırma') penCounts['Kısa Süreli Uzaklaştırma']++;
+          else if (c.kararDurumu === 'Okul Değiştirme') penCounts['Okul Değiştirme']++;
+          else if (c.kararDurumu === 'Örgün Eğitim Dışına Çıkarma') penCounts['Örgün Eğitim Dışı']++;
+          else penCounts['İncelemede / Diğer']++;
+        });
+
+        const ctxPen = document.getElementById('chartPenalty');
+        if (charts.penalty) charts.penalty.destroy();
+        charts.penalty = new Chart(ctxPen, {
+          type: 'doughnut',
+          data: {
+            labels: Object.keys(penCounts),
+            datasets: [{
+              data: Object.values(penCounts),
+              backgroundColor: ['#1B365D', '#D97706', '#B91C1C', '#7F1D1D', '#94A3B8'],
+              borderWidth: 2,
+              borderColor: '#FFFFFF'
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } } }
+          }
+        });
+
+        // 2. Class distribution
+        const classMap = {};
+        state.cases.forEach(c => {
+          (c.ogrenciler || []).filter(o => o.rol === 'Fail').forEach(o => {
+            const st = getStudentById(o.studentId);
+            const cls = st ? st.sinif : 'Belirsiz';
+            classMap[cls] = (classMap[cls] || 0) + 1;
+          });
+        });
+        const classLabels = Object.keys(classMap).length ? Object.keys(classMap) : ['Veri Yok'];
+        const classValues = Object.keys(classMap).length ? Object.values(classMap) : [0];
+
+        const ctxCls = document.getElementById('chartClass');
+        if (charts.classChart) charts.classChart.destroy();
+        charts.classChart = new Chart(ctxCls, {
+          type: 'bar',
+          data: {
+            labels: classLabels,
+            datasets: [{
+              label: 'Olay Sayısı',
+              data: classValues,
+              backgroundColor: '#1B365D',
+              borderRadius: 6
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } },
+            plugins: { legend: { display: false } }
+          }
+        });
+
+        // 3. Monthly trend
+        const monthMap = {};
+        state.cases.forEach(c => {
+          const ym = (c.olayTarihi || '').slice(0, 7) || 'Bilinmiyor';
+          monthMap[ym] = (monthMap[ym] || 0) + 1;
+        });
+        const sortedMonths = Object.keys(monthMap).sort();
+        const ctxMon = document.getElementById('chartMonthly');
+        if (charts.monthly) charts.monthly.destroy();
+        charts.monthly = new Chart(ctxMon, {
+          type: 'line',
+          data: {
+            labels: sortedMonths.length ? sortedMonths : ['Veri Yok'],
+            datasets: [{
+              label: 'Aylık Dosya',
+              data: sortedMonths.length ? sortedMonths.map(m => monthMap[m]) : [0],
+              borderColor: '#B91C1C',
+              backgroundColor: 'rgba(185, 28, 28, 0.1)',
+              fill: true,
+              tension: 0.3,
+              pointRadius: 4
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } },
+            plugins: { legend: { display: false } }
+          }
+        });
+      }
+
+      // RENDER CASES
+      function renderCases() {
+        const q = (document.getElementById('caseSearchInput').value || '').toLowerCase().trim();
+        const stageF = document.getElementById('caseStageFilter').value;
+        const penF = document.getElementById('casePenaltyFilter').value;
+
+        const filtered = state.cases.filter(c => {
+          if (stageF !== 'all' && String(c.asama) !== stageF) return false;
+          if (penF !== 'all' && c.cezaTuru !== penF) return false;
+          if (q) {
+            const stNames = (c.ogrenciler || []).map(o => {
+              const s = getStudentById(o.studentId);
+              return s ? (s.adSoyad + ' ' + s.okulNo + ' ' + s.sinif) : '';
+            }).join(' ').toLowerCase();
+            const hay = (c.dosyaNo + ' ' + c.ozet + ' ' + c.maddeKodu + ' ' + stNames).toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        const container = document.getElementById('casesListContainer');
+        if (filtered.length === 0) {
+          container.innerHTML = '<div class="card-surface p-8 text-center text-sm text-slate-500">Seçili filtrelere uygun disiplin dosyası bulunamadı.</div>';
+          return;
+        }
+
+        container.innerHTML = filtered.map(c => {
+          const dl = getCaseDeadlineInfo(c);
+          const regInfo = findClauseInfo(c.maddeKodu);
+          const studentsBadges = (c.ogrenciler || []).map(o => {
+            const st = getStudentById(o.studentId);
+            const roleColor = o.rol === 'Fail' ? 'bg-red-50 text-red-700 border-red-200' : (o.rol === 'Mağdur' ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-slate-100 text-slate-700 border-slate-200');
+            return `<span class="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-md border ${roleColor}">${escapeHtml(o.rol)}: ${escapeHtml(st ? st.adSoyad + ' (' + st.sinif + ')' : 'Bilinmiyor')}</span>`;
+          }).join(' ');
+
+          const stepperHtml = STAGES.map(st => {
+            const done = st.idx <= c.asama;
+            const current = st.idx === c.asama;
+            const dateVal = (c.tarihler && c.tarihler[st.key]) ? formatDateTR(c.tarihler[st.key]) : '';
+            return `
+              <button type="button" data-set-stage="${escapeHtml(c.id)}|${st.idx}" class="flex-1 min-w-[95px] p-2 rounded-lg border text-left transition-colors ${current ? 'bg-[#1B365D] text-white border-[#1B365D]' : (done ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-50')}">
+                <div class="text-[11px] font-bold">${st.idx + 1}. ${escapeHtml(st.label)}</div>
+                <div class="text-[10px] opacity-80 mt-0.5">${dateVal || 'Bekliyor'}</div>
+              </button>
+            `;
+          }).join('');
+
+          return `
+            <article class="card-surface p-5 space-y-4">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="space-y-1">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="px-2.5 py-0.5 rounded-md bg-[#1B365D] text-white text-xs font-bold">${escapeHtml(c.dosyaNo)}</span>
+                    <span class="text-xs font-semibold text-slate-600">${formatDateTR(c.olayTarihi)} • ${escapeHtml(c.olaySaati)} • ${escapeHtml(c.olayYeri)}</span>
+                    <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full border ${dl.badgeClass}">${escapeHtml(dl.label)}</span>
+                  </div>
+                  <div class="flex flex-wrap gap-1.5 pt-1">${studentsBadges}</div>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <button type="button" data-ifade-case="${escapeHtml(c.id)}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-semibold transition-colors">
+                    <i data-lucide="mic" class="w-3.5 h-3.5"></i><span>İfade Al</span>
+                  </button>
+                  <button type="button" data-doc-case="${escapeHtml(c.id)}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-800 text-xs font-semibold transition-colors">
+                    <i data-lucide="file-text" class="w-3.5 h-3.5"></i><span>Evrak Üret</span>
+                  </button>
+                  <button type="button" data-edit-case="${escapeHtml(c.id)}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors">
+                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i><span>Düzenle</span>
+                  </button>
+                  <button type="button" data-delete-case="${escapeHtml(c.id)}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-red-200 hover:bg-red-50 text-red-700 text-xs font-semibold transition-colors">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+              </div>
+
+              <p class="text-sm text-slate-700 leading-relaxed">${escapeHtml(c.ozet)}</p>
+
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs bg-slate-50 p-3 rounded-xl border border-slate-200">
+                <div>
+                  <span class="font-bold text-slate-600">MEB Madde ${escapeHtml(c.maddeKodu)}:</span>
+                  <span class="text-slate-800"> ${escapeHtml(regInfo.clause.text)}</span>
+                </div>
+                <div>
+                  <span class="font-bold text-slate-600">Kurul Kararı:</span>
+                  <span class="font-semibold text-[#1B365D]"> ${escapeHtml(c.kararDurumu)}${c.kararDurumu === 'Kısa Süreli Uzaklaştırma' && c.uzaklastirmaGun ? ' (' + c.uzaklastirmaGun + ' Gün)' : ''}</span>
+                  <div class="text-[11px] text-slate-500 mt-0.5">Onay Mercii: ${escapeHtml(regInfo.category.approval)}</div>
+                </div>
+                <div>
+                  <span class="font-bold text-slate-600">Hafifletici / Ağırlaştırıcı:</span>
+                  <span class="text-slate-700"> ${escapeHtml(c.nedenler || 'Belirtilmedi')}</span>
+                </div>
+              </div>
+
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between text-[11px] text-slate-500">
+                  <span class="font-semibold">Aşama Takibi (İlerletmek için ilgili aşamaya tıklayın)</span>
+                  <span>${escapeHtml(dl.detail)}</span>
+                </div>
+                <div class="flex flex-wrap gap-1.5">${stepperHtml}</div>
+              </div>
+            </article>
+          `;
+        }).join('');
+      }
+
+      // RENDER STUDENTS
+      function renderStudents() {
+        const q = (document.getElementById('studentSearchInput').value || '').toLowerCase().trim();
+        const clsFilter = document.getElementById('studentClassFilter');
+        const prevVal = clsFilter.value;
+        const classes = Array.from(new Set(state.students.map(s => s.sinif))).sort();
+        clsFilter.innerHTML = '<option value="all">Tüm Sınıflar</option>' + classes.map(cl => `<option value="${escapeHtml(cl)}">${escapeHtml(cl)}</option>`).join('');
+        if (classes.includes(prevVal)) clsFilter.value = prevVal;
+
+        const filtered = state.students.filter(s => {
+          if (clsFilter.value !== 'all' && s.sinif !== clsFilter.value) return false;
+          if (q) {
+            const hay = (s.okulNo + ' ' + s.adSoyad + ' ' + s.sinif + ' ' + s.veliAdi).toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        const tbody = document.getElementById('studentsTableBody');
+        if (filtered.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-8 text-center text-slate-500">Kayıtlı öğrenci bulunamadı.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = filtered.map(s => {
+          const score = computeStudentScore(s.id);
+          const barColor = score >= 80 ? 'bg-emerald-600' : (score >= 60 ? 'bg-amber-500' : 'bg-red-600');
+          const pillColor = score >= 80 ? 'text-emerald-700 bg-emerald-50' : (score >= 60 ? 'text-amber-800 bg-amber-50' : 'text-red-700 bg-red-50');
+          return `
+            <tr class="hover:bg-slate-50/80">
+              <td class="px-4 py-3 font-semibold text-slate-900">${escapeHtml(s.okulNo)}</td>
+              <td class="px-4 py-3 font-medium text-slate-900">${escapeHtml(s.adSoyad)}</td>
+              <td class="px-4 py-3"><span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-xs font-semibold">${escapeHtml(s.sinif)}</span></td>
+              <td class="px-4 py-3 text-xs text-slate-600">
+                <div class="font-medium text-slate-800">${escapeHtml(s.veliAdi)}</div>
+                <div>${escapeHtml(s.veliTel)}</div>
+              </td>
+              <td class="px-4 py-3">
+                <div class="flex items-center gap-2.5">
+                  <div class="w-24 h-2 rounded-full bg-slate-200 overflow-hidden">
+                    <div class="h-full ${barColor}" style="width: ${score}%"></div>
+                  </div>
+                  <span class="text-xs font-bold px-2 py-0.5 rounded-full ${pillColor}">${score} / 100</span>
+                </div>
+              </td>
+              <td class="px-4 py-3 text-right">
+                <button type="button" data-open-profile="${escapeHtml(s.id)}" class="px-3 py-1.5 rounded-lg bg-[#1B365D]/10 hover:bg-[#1B365D] text-[#1B365D] hover:text-white text-xs font-semibold transition-colors">
+                  Profil &amp; Rehberlik
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      // STUDENT PROFILE MODAL
+      function openStudentProfile(studentId) {
+        const s = getStudentById(studentId);
+        if (!s) return;
+        const score = computeStudentScore(s.id);
+        const relCases = state.cases.filter(c => (c.ogrenciler || []).some(o => o.studentId === s.id));
+
+        document.getElementById('profileStudentName').textContent = `${s.adSoyad} (${s.sinif} — No: ${s.okulNo})`;
+        document.getElementById('profileStudentMeta').textContent = `Veli: ${s.veliAdi} • Tel: ${s.veliTel} • Güncel Davranış Puanı: ${score} / 100`;
+
+        const casesHtml = relCases.length === 0
+          ? '<p class="text-xs text-slate-500">Öğrencinin kayıtlı disiplin olayı bulunmuyor.</p>'
+          : relCases.map(c => {
+              const role = (c.ogrenciler.find(o => o.studentId === s.id) || {}).rol || 'İlgili';
+              return `
+                <div class="p-3 rounded-xl border border-slate-200 bg-slate-50 text-xs space-y-1">
+                  <div class="flex items-center justify-between">
+                    <span class="font-bold text-[#1B365D]">${escapeHtml(c.dosyaNo)} (${escapeHtml(role)})</span>
+                    <span class="font-semibold text-slate-600">${formatDateTR(c.olayTarihi)}</span>
+                  </div>
+                  <div class="text-slate-700">${escapeHtml(c.ozet)}</div>
+                  <div class="text-slate-600"><strong>Madde:</strong> ${escapeHtml(c.maddeKodu)} • <strong>Karar:</strong> ${escapeHtml(c.kararDurumu)}</div>
+                </div>
+              `;
+            }).join('');
+
+        const notesHtml = (s.rehberlikNotlari || []).length === 0
+          ? '<p class="text-xs text-slate-500">Henüz rehberlik görüşme notu eklenmemiş.</p>'
+          : s.rehberlikNotlari.map(n => `
+              <div class="p-3 rounded-xl border border-teal-200 bg-teal-50/40 text-xs space-y-1">
+                <div class="flex justify-between text-teal-800 font-semibold">
+                  <span>${escapeHtml(n.yazar)}</span>
+                  <span>${formatDateTR(n.tarih)}</span>
+                </div>
+                <p class="text-slate-700">${escapeHtml(n.not)}</p>
+              </div>
+            `).join('');
+
+        document.getElementById('studentProfileBody').innerHTML = `
+          <div class="grid grid-cols-3 gap-3 text-center">
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <div class="text-xs text-slate-500">Davranış Puanı</div>
+              <div class="text-2xl font-bold text-[#1B365D] mt-1">${score}</div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <div class="text-xs text-slate-500">Karıştığı Olay</div>
+              <div class="text-2xl font-bold text-slate-900 mt-1">${relCases.length}</div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <div class="text-xs text-slate-500">Rehberlik Notu</div>
+              <div class="text-2xl font-bold text-teal-700 mt-1">${(s.rehberlikNotlari || []).length}</div>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <h4 class="text-xs font-bold uppercase text-slate-600">Disiplin Geçmişi</h4>
+            ${casesHtml}
+          </div>
+
+          <div class="space-y-2.5">
+            <h4 class="text-xs font-bold uppercase text-slate-600">Rehberlik Görüşme Notları</h4>
+            <div class="space-y-2">${notesHtml}</div>
+            <form id="guidanceNoteForm" data-student-id="${escapeHtml(s.id)}" class="pt-2 space-y-2">
+              <textarea name="noteText" rows="2" required placeholder="Yeni rehberlik / veli görüşme notu ekleyin (İdare ve Kurul/Rehberlik yetkisiyle eklenebilir)..." class="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg"></textarea>
+              <button type="submit" class="px-4 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold">Rehberlik Notu Kaydet</button>
+            </form>
+          </div>
+        `;
+
+        document.getElementById('studentProfileModal').classList.remove('hidden');
+      }
+
+      // DOCUMENT GENERATOR (6 OFFICIAL MEB TEMPLATES)
+      function populateDocumentSelectors(preselectCaseId) {
+        const caseSel = document.getElementById('docCaseSelect');
+        const prevCase = preselectCaseId || caseSel.value;
+        if (state.cases.length === 0) {
+          caseSel.innerHTML = '<option value="">Kayıtlı dosya yok</option>';
+          document.getElementById('docStudentSelect').innerHTML = '';
+          document.getElementById('docPreviewCanvas').innerHTML = '<p style="text-align:center;color:#64748b;">Evrak üretmek için önce bir disiplin olayı ekleyin.</p>';
+          return;
+        }
+        caseSel.innerHTML = state.cases.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.dosyaNo)} — ${formatDateTR(c.olayTarihi)} (${escapeHtml(c.maddeKodu)})</option>`).join('');
+        if (state.cases.some(c => c.id === prevCase)) caseSel.value = prevCase;
+
+        syncDocStudents();
+      }
+
+      function syncDocStudents() {
+        const caseId = document.getElementById('docCaseSelect').value;
+        const c = state.cases.find(item => item.id === caseId);
+        const stSel = document.getElementById('docStudentSelect');
+        if (!c || !c.ogrenciler || c.ogrenciler.length === 0) {
+          stSel.innerHTML = '<option value="">Öğrenci yok</option>';
+        } else {
+          stSel.innerHTML = c.ogrenciler.map(o => {
+            const st = getStudentById(o.studentId);
+            return `<option value="${escapeHtml(o.studentId)}">${escapeHtml(st ? st.adSoyad + ' (' + st.sinif + ' - ' + o.rol + ')' : 'Bilinmiyor')}</option>`;
+          }).join('');
+        }
+        renderDocumentPreview();
+      }
+
+      function buildOfficialHeader(sayiSuffix, konu) {
+        const sc = state.school;
+        const todayTR = formatDateTR(new Date().toISOString().slice(0, 10));
+        return `
+          <div class="doc-header">
+            T.C.<br/>
+            ${escapeHtml(sc.il)} VALİLİĞİ<br/>
+            ${escapeHtml(sc.ilce)} İlçe Millî Eğitim Müdürlüğü<br/>
+            ${escapeHtml(sc.okulAdi)} Müdürlüğü
+          </div>
+          <table class="doc-meta">
+            <tr>
+              <td style="width:72px;"><strong>Sayı</strong></td>
+              <td>: ${escapeHtml(sc.yazismaKodu)}-${escapeHtml(sayiSuffix)}</td>
+              <td style="text-align:right;width:130px;">${todayTR}</td>
+            </tr>
+            <tr>
+              <td><strong>Konu</strong></td>
+              <td colspan="2">: ${escapeHtml(konu)}</td>
+            </tr>
+          </table>
+        `;
+      }
+
+      function renderDocumentPreview() {
+        const caseId = document.getElementById('docCaseSelect').value;
+        const studentId = document.getElementById('docStudentSelect').value;
+        const tpl = document.getElementById('docTemplateSelect').value;
+        const c = state.cases.find(item => item.id === caseId);
+        const st = getStudentById(studentId) || { okulNo: '---', adSoyad: '---', sinif: '---', veliAdi: '---', veliTel: '---' };
+        const sc = state.school;
+        const canvas = document.getElementById('docPreviewCanvas');
+
+        if (!c) {
+          canvas.innerHTML = '<p style="text-align:center;">Lütfen bir dosya seçin.</p>';
+          return;
+        }
+
+        const reg = findClauseInfo(c.maddeKodu);
+        const uyelerArr = (sc.uyeler || '').split(',').map(x => x.trim()).filter(Boolean);
+        const todayTR = formatDateTR(new Date().toISOString().slice(0, 10));
+        const olayT = formatDateTR(c.olayTarihi);
+        let html = '';
+
+        if (tpl === 'savunma_isteme') {
+          html = `
+            ${buildOfficialHeader(c.dosyaNo, 'Öğrenci Savunma İstemi')}
+            <div class="doc-body">
+              <div style="text-align:center;font-weight:700;margin:20px 0 14px;">Sayın ${escapeHtml(st.adSoyad)}<br/>(${escapeHtml(st.sinif)} Sınıfı ${escapeHtml(st.okulNo)} Numaralı Öğrencisi)</div>
+              <p>${olayT} tarihinde saat ${escapeHtml(c.olaySaati)} sıralarında ${escapeHtml(c.olayYeri)} mahallinde meydana geldiği tutanakla tespit edilen; "${escapeHtml(c.ozet)}" olayı ile ilgili olarak, Millî Eğitim Bakanlığı Ortaöğretim Kurumları Yönetmeliği'nin 164. maddesi (${escapeHtml(c.maddeKodu)} bendi) kapsamında hakkınızda disiplin incelemesi başlatılmıştır.</p>
+              <p>Anılan Yönetmelik hükümleri gereğince olayla ilgili yazılı savunmanızı, bu yazının tarafınıza tebliğinden itibaren en geç <strong>7 (yedi) gün</strong> içerisinde Okul Öğrenci Ödül ve Disiplin Kurulu Başkanlığına teslim etmeniz gerekmektedir. Belirtilen süre içerisinde savunma vermemeniz hâlinde savunma hakkınızdan vazgeçmiş sayılacağınız hususunda bilgilerinizi rica ederim.</p>
+            </div>
+            <table class="sig-grid">
+              <tr>
+                <td style="width:50%;"></td>
+                <td style="width:50%;">
+                  <strong>${escapeHtml(sc.kurulBaskani)}</strong><br/>
+                  Ödül ve Disiplin Kurulu Başkanı
+                </td>
+              </tr>
+            </table>
+            <div style="margin-top:36px;border-top:1px dashed #475569;padding-top:14px;font-size:11pt;">
+              <strong>TEBELLÜĞ BELGESİ:</strong> Yukarıda yazılı savunma istem yazısının bir örneğini elden teslim aldım.<br/><br/>
+              Tarih: .... / .... / 202... &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Öğrenci Adı Soyadı: ${escapeHtml(st.adSoyad)} &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; İmza: ........................
+            </div>
+          `;
+        } else if (tpl === 'savunma_tutanagi') {
+          html = `
+            ${buildOfficialHeader(c.dosyaNo, 'Öğrenci Savunma Tutanağı')}
+            <div style="text-align:center;font-weight:700;margin:16px 0 12px;text-decoration:underline;">ÖĞRENCİ SAVUNMA TUTANAĞI</div>
+            <table class="info-table">
+              <tr><th style="width:30%;">Öğrencinin Adı Soyadı</th><td>${escapeHtml(st.adSoyad)}</td><th style="width:20%;">Sınıf / Okul No</th><td>${escapeHtml(st.sinif)} / ${escapeHtml(st.okulNo)}</td></tr>
+              <tr><th>Olay Tarihi ve Yeri</th><td>${olayT} / ${escapeHtml(c.olayYeri)}</td><th>Dosya No</th><td>${escapeHtml(c.dosyaNo)}</td></tr>
+              <tr><th>İsnat Edilen Fiil</th><td colspan="3">MEB Ortaöğretim Kurumları Yönetmeliği Madde ${escapeHtml(c.maddeKodu)} — ${escapeHtml(reg.clause.text)}</td></tr>
+            </table>
+            <div class="doc-body">
+              <p style="text-indent:0;margin-top:12px;"><strong>SORU:</strong> ${olayT} tarihinde ${escapeHtml(c.olayYeri)} mahallinde meydana gelen "${escapeHtml(c.ozet)}" olayı hakkında yazılı savunmanızı ve varsa tanıklarınızı aşağıya yazınız.</p>
+              <div class="lined-box">
+                <strong>ÖĞRENCİ SAVUNMASI:</strong><br/><br/><br/><br/><br/><br/>
+              </div>
+              <p style="text-indent:0;font-size:10.5pt;">Yukarıdaki savunmamı kendi el yazımla ve hiçbir baskı altında kalmadan yazdım.</p>
+            </div>
+            <table class="sig-grid">
+              <tr>
+                <td><strong>Savunmayı Veren Öğrenci</strong><br/>${escapeHtml(st.adSoyad)}<br/><br/>İmza: ....................</td>
+                <td><strong>Kurul Başkanı</strong><br/>${escapeHtml(sc.kurulBaskani)}<br/><br/>İmza: ....................</td>
+                <td><strong>Rehber Öğretmen</strong><br/>${escapeHtml(sc.rehberOgretmen)}<br/><br/>İmza: ....................</td>
+              </tr>
+            </table>
+          `;
+        } else if (tpl === 'tanik_ifade') {
+          html = `
+            ${buildOfficialHeader(c.dosyaNo, 'Tanık / Mağdur İfade Tutanağı')}
+            <div style="text-align:center;font-weight:700;margin:16px 0 12px;text-decoration:underline;">TANIK / MAĞDUR BİLGİ ALMA VE İFADE TUTANAĞI</div>
+            <table class="info-table">
+              <tr><th style="width:30%;">İfadesine Başvurulan</th><td>${escapeHtml(st.adSoyad)}</td><th style="width:20%;">Sınıf / Okul No</th><td>${escapeHtml(st.sinif)} / ${escapeHtml(st.okulNo)}</td></tr>
+              <tr><th>Olay Tarihi ve Saati</th><td>${olayT} - ${escapeHtml(c.olaySaati)}</td><th>Dosya No</th><td>${escapeHtml(c.dosyaNo)}</td></tr>
+              <tr><th>İfade Tarihi</th><td colspan="3">${todayTR}</td></tr>
+            </table>
+            <div class="doc-body">
+              <p style="text-indent:0;margin-top:12px;"><strong>SORU:</strong> ${olayT} tarihinde ${escapeHtml(c.olayYeri)} mahallinde gerçekleşen olayla ilgili gördüklerinizi ve bildiklerinizi ayrıntılı olarak anlatınız.</p>
+              <div class="lined-box">
+                <strong>TANIK / MAĞDUR BEYANI:</strong><br/><br/><br/><br/><br/><br/>
+              </div>
+              <p style="text-indent:0;font-size:10.5pt;">İşbu tutanak okunarak doğruluğu anlaşıldıktan sonra birlikte imza altına alınmıştır.</p>
+            </div>
+            <table class="sig-grid">
+              <tr>
+                <td><strong>İfade Veren</strong><br/>${escapeHtml(st.adSoyad)}<br/><br/>İmza: ....................</td>
+                <td><strong>Kurul Başkanı</strong><br/>${escapeHtml(sc.kurulBaskani)}<br/><br/>İmza: ....................</td>
+                <td><strong>Kurul Üyesi</strong><br/>${escapeHtml(uyelerArr[0] || 'Üye')}<br/><br/>İmza: ....................</td>
+              </tr>
+            </table>
+          `;
+        } else if (tpl === 'veli_davet') {
+          html = `
+            ${buildOfficialHeader(c.dosyaNo, 'Veli Davet Yazısı ve Görüşme Tutanağı')}
+            <div class="doc-body">
+              <div style="text-align:center;font-weight:700;margin:18px 0 12px;">Sayın ${escapeHtml(st.veliAdi)}<br/>(${escapeHtml(st.sinif)} Sınıfı ${escapeHtml(st.okulNo)} Numaralı ${escapeHtml(st.adSoyad)} Velisi)</div>
+              <p>Okulumuz ${escapeHtml(st.sinif)} sınıfı ${escapeHtml(st.okulNo)} numaralı öğrencisi ${escapeHtml(st.adSoyad)} hakkında yürütülen ${escapeHtml(c.dosyaNo)} sayılı rehberlik ve disiplin değerlendirme süreci kapsamında sizinle yüz yüze görüşme yapılmasına ihtiyaç duyulmuştur.</p>
+              <p>Öğrencimizin eğitim-öğretim sürecinin sağlıklı biçimde sürdürülebilmesi ve iş birliği sağlanması amacıyla en kısa sürede (en geç 3 iş günü içinde) Okul Müdürlüğüne / Rehberlik Servisine teşrif etmenizi rica ederim.</p>
+            </div>
+            <table class="sig-grid" style="margin-top:16px;">
+              <tr>
+                <td style="width:50%;">Veli Tel: ${escapeHtml(st.veliTel)}</td>
+                <td style="width:50%;"><strong>${escapeHtml(sc.mudur)}</strong><br/>Okul Müdürü</td>
+              </tr>
+            </table>
+            <div style="margin-top:24px;border-top:1.5px solid #0F172A;padding-top:12px;">
+              <div style="text-align:center;font-weight:700;margin-bottom:8px;">VELİ GÖRÜŞME TUTANAĞI</div>
+              <p style="font-size:10.5pt;margin-bottom:6px;">Görüşme Tarihi: .... / .... / 202... &nbsp;&nbsp;|&nbsp;&nbsp; Katılan Veli: ${escapeHtml(st.veliAdi)}</p>
+              <div class="lined-box" style="min-height:110px;"><strong>Görüşme Özeti ve Alınan Kararlar:</strong><br/><br/><br/></div>
+              <table class="sig-grid" style="margin-top:10px;">
+                <tr>
+                  <td><strong>Öğrenci Velisi</strong><br/>${escapeHtml(st.veliAdi)}</td>
+                  <td><strong>Rehber Öğretmen</strong><br/>${escapeHtml(sc.rehberOgretmen)}</td>
+                  <td><strong>Kurul Başkanı</strong><br/>${escapeHtml(sc.kurulBaskani)}</td>
+                </tr>
+              </table>
+            </div>
+          `;
+        } else if (tpl === 'kurul_karar') {
+          const puanDususu = getPenaltyPointsFromDecision(c.kararDurumu);
+          const cezaMetni = c.kararDurumu === 'Kısa Süreli Uzaklaştırma' && c.uzaklastirmaGun
+            ? `${c.kararDurumu} (${c.uzaklastirmaGun} gün)`
+            : c.kararDurumu;
+          html = `
+            ${buildOfficialHeader(c.dosyaNo, 'Ödül ve Disiplin Kurulu Karar Tutanağı')}
+            <div style="text-align:center;font-weight:700;margin:14px 0 10px;text-decoration:underline;">OKUL ÖĞRENCİ ÖDÜL VE DİSİPLİN KURULU KARAR TUTANAĞI</div>
+            <table class="info-table">
+              <tr><th style="width:28%;">Karar No / Tarihi</th><td>${escapeHtml(c.dosyaNo)} / ${c.tarihler && c.tarihler.karar ? formatDateTR(c.tarihler.karar) : todayTR}</td><th style="width:22%;">Eğitim-Öğretim Yılı</th><td>${escapeHtml(sc.egitimYili)}</td></tr>
+              <tr><th>Öğrenci Bilgileri</th><td>${escapeHtml(st.adSoyad)} (${escapeHtml(st.sinif)} - No: ${escapeHtml(st.okulNo)})</td><th>Veli Adı</th><td>${escapeHtml(st.veliAdi)}</td></tr>
+              <tr><th>Olay Tarihi ve Yeri</th><td colspan="3">${olayT} saat ${escapeHtml(c.olaySaati)} — ${escapeHtml(c.olayYeri)}</td></tr>
+              <tr><th>Dayanak Mevzuat</th><td colspan="3">MEB Ortaöğretim Kurumları Yönetmeliği Madde ${escapeHtml(c.maddeKodu)}: ${escapeHtml(reg.clause.text)}</td></tr>
+            </table>
+            <div class="doc-body">
+              <p><strong>OLAYIN ÖZETİ VE İNCELEME:</strong> ${escapeHtml(c.ozet)} Olayla ilgili tutanaklar, öğrenci yazılı savunması, tanık beyanları ve rehberlik servisi görüşleri kurulumuzca incelenmiştir.</p>
+              <p><strong>DEĞERLENDİRME VE NEDENLER:</strong> ${escapeHtml(c.nedenler || 'Öğrencinin genel tutum ve davranışları, olayın niteliği ve pişmanlık durumu dikkate alınmıştır.')}</p>
+              <p><strong>KARAR:</strong> Yapılan müzakere ve oylama sonucunda; ${escapeHtml(st.sinif)} sınıfı ${escapeHtml(st.okulNo)} numaralı öğrencisi ${escapeHtml(st.adSoyad)} hakkında MEB Ortaöğretim Kurumları Yönetmeliği'nin ${escapeHtml(c.maddeKodu)} maddesi uyarınca <strong>${escapeHtml(cezaMetni)}</strong> uygulanmasına${puanDususu > 0 ? ' ve Madde 170 gereğince davranış puanından ' + puanDususu + ' puan indirilmesine' : ''}; kararın ${escapeHtml(reg.category.approval)} onayına sunulmasına oy birliği/oy çokluğu ile karar verilmiştir.</p>
+            </div>
+            <table class="sig-grid">
+              <tr>
+                <td><strong>Kurul Başkanı</strong><br/>${escapeHtml(sc.kurulBaskani)}</td>
+                <td><strong>Üye</strong><br/>${escapeHtml(uyelerArr[0] || 'Öğretmen Üye 1')}</td>
+                <td><strong>Üye</strong><br/>${escapeHtml(uyelerArr[1] || 'Öğretmen Üye 2')}</td>
+              </tr>
+              <tr>
+                <td><strong>Üye</strong><br/>${escapeHtml(uyelerArr[2] || 'Öğrenci Temsilcisi')}</td>
+                <td><strong>Rehber Öğretmen</strong><br/>${escapeHtml(sc.rehberOgretmen)}</td>
+                <td><strong>ONAY (${escapeHtml(reg.category.approval)})</strong><br/>${escapeHtml(sc.mudur)}<br/>Okul Müdürü</td>
+              </tr>
+            </table>
+          `;
+        } else if (tpl === 'teblig_tebellug') {
+          const puanDususu = getPenaltyPointsFromDecision(c.kararDurumu);
+          const cezaMetni = c.kararDurumu === 'Kısa Süreli Uzaklaştırma' && c.uzaklastirmaGun
+            ? `${c.kararDurumu} (${c.uzaklastirmaGun} gün)`
+            : c.kararDurumu;
+          html = `
+            ${buildOfficialHeader(c.dosyaNo, 'Disiplin Kurulu Karar Bildirimi ve Tebliğ-Tebellüğ Belgesi')}
+            <div class="doc-body">
+              <div style="text-align:center;font-weight:700;margin:18px 0 12px;">Sayın ${escapeHtml(st.veliAdi)}<br/>(${escapeHtml(st.sinif)} Sınıfı ${escapeHtml(st.okulNo)} Numaralı ${escapeHtml(st.adSoyad)} Velisi)</div>
+              <p>Okulumuz ${escapeHtml(st.sinif)} sınıfı ${escapeHtml(st.okulNo)} numaralı öğrencisi ${escapeHtml(st.adSoyad)} hakkında ${olayT} tarihinde meydana gelen olay nedeniyle Okul Öğrenci Ödül ve Disiplin Kurulunca yapılan inceleme sonucunda; Millî Eğitim Bakanlığı Ortaöğretim Kurumları Yönetmeliği'nin ${escapeHtml(c.maddeKodu)} bendi uyarınca <strong>${escapeHtml(cezaMetni)}</strong> verilmesi kararlaştırılmış ve ${escapeHtml(reg.category.approval)} tarafından onaylanmıştır.${puanDususu > 0 ? ' Anılan Yönetmeliğin 170. maddesi uyarınca öğrencinin davranış puanından ' + puanDususu + ' puan düşülmüştür.' : ''}</p>
+              <p>MEB Ortaöğretim Kurumları Yönetmeliği'nin 169. maddesi gereğince; bu karara karşı tebliğ tarihini izleyen <strong>5 (beş) iş günü</strong> içerisinde Okul Müdürlüğümüz kanalıyla <strong>${escapeHtml(reg.category.appealBody)}</strong>'na yazılı olarak itiraz etme hakkınız bulunmaktadır. Bilgilerinizi rica ederim.</p>
+            </div>
+            <table class="sig-grid" style="margin-top:18px;">
+              <tr>
+                <td style="width:50%;"></td>
+                <td style="width:50%;"><strong>${escapeHtml(sc.mudur)}</strong><br/>Okul Müdürü</td>
+              </tr>
+            </table>
+            <div style="margin-top:28px;border:1px solid #334155;padding:14px;">
+              <div style="text-align:center;font-weight:700;margin-bottom:8px;">TEBLİĞ VE TEBELLÜĞ BELGESİ</div>
+              <p style="font-size:10.5pt;margin-bottom:14px;">Yukarıda belirtilen ${escapeHtml(c.dosyaNo)} sayılı disiplin kurulu karar bildirim yazısını ve itiraz haklarımı içeren tebligatı okudum, bir örneğini elden teslim aldım.</p>
+              <table class="sig-grid" style="margin-top:6px;">
+                <tr>
+                  <td><strong>TEBLİĞ EDEN</strong><br/>Adı Soyadı / Unvanı<br/><br/>Tarih: .... / .... / 202...<br/>İmza: ....................</td>
+                  <td><strong>TEBELLÜĞ EDEN (VELİ)</strong><br/>${escapeHtml(st.veliAdi)}<br/><br/>Tarih: .... / .... / 202...<br/>İmza: ....................</td>
+                </tr>
+              </table>
+            </div>
+          `;
+        }
+
+        canvas.innerHTML = html;
+      }
+
+      function printHtmlContent(innerHtml) {
+        const printArea = document.getElementById('printArea');
+        printArea.innerHTML = '<div class="a4-paper">' + innerHtml + '</div>';
+        window.print();
+      }
+
+      function downloadWordDoc(innerHtml, filename) {
+        const fullHtml = `
+          <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
+          <head><meta charset="utf-8"><title>${escapeHtml(filename)}</title>
+          <style>
+            @page { size: A4 portrait; margin: 2.2cm; }
+            body { font-family: 'Times New Roman', serif; font-size: 12pt; line-height: 1.45; color: #000; }
+            .doc-header { text-align: center; font-weight: bold; text-transform: uppercase; margin-bottom: 16pt; }
+            table { width: 100%; border-collapse: collapse; }
+            .info-table th, .info-table td { border: 1px solid #333; padding: 5pt; font-size: 10.5pt; text-align: left; }
+            .info-table th { background: #f1f5f9; }
+            .doc-body p { text-align: justify; text-indent: 1.25cm; margin-bottom: 8pt; }
+            .lined-box { border: 1px solid #222; padding: 10pt; min-height: 120pt; margin: 10pt 0; }
+            .sig-grid td { text-align: center; vertical-align: top; padding: 10pt 4pt; font-size: 11pt; }
+          </style>
+          </head><body>${innerHtml}</body></html>
+        `;
+        const blob = new Blob(['\ufeff' + fullHtml], { type: 'application/msword;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      // RENDER END-OF-TERM REPORT
+      function renderTermReport() {
+        const sc = state.school;
+        const todayTR = formatDateTR(new Date().toISOString().slice(0, 10));
+        const rows = state.cases.map((c, idx) => {
+          const fails = (c.ogrenciler || []).filter(o => o.rol === 'Fail').map(o => {
+            const st = getStudentById(o.studentId);
+            return st ? `${st.adSoyad} (${st.sinif})` : 'Bilinmiyor';
+          }).join(', ') || '—';
+          const puan = getPenaltyPointsFromDecision(c.kararDurumu);
+          return `
+            <tr>
+              <td>${idx + 1}</td>
+              <td>${escapeHtml(c.dosyaNo)}</td>
+              <td>${formatDateTR(c.olayTarihi)}</td>
+              <td>${escapeHtml(fails)}</td>
+              <td>Madde ${escapeHtml(c.maddeKodu)}</td>
+              <td>${escapeHtml(c.kararDurumu)}${c.kararDurumu === 'Kısa Süreli Uzaklaştırma' && c.uzaklastirmaGun ? ' (' + c.uzaklastirmaGun + 'g)' : ''}</td>
+              <td>${puan > 0 ? '-' + puan : '0'}</td>
+              <td>${escapeHtml(STAGES[c.asama].label)}</td>
+            </tr>
+          `;
+        }).join('');
+
+        document.getElementById('termReportPreview').innerHTML = `
+          ${buildOfficialHeader('RAPOR', sc.egitimYili + ' Eğitim-Öğretim Yılı Ödül ve Disiplin Kurulu Özet Raporu')}
+          <div style="text-align:center;font-weight:700;margin:16px 0 12px;text-decoration:underline;">DÖNEM SONU DİSİPLİN KURULU ÖZET RAPORU</div>
+          <p style="font-size:11pt;margin-bottom:12px;">Toplam Dosya: <strong>${state.cases.length}</strong> &nbsp;|&nbsp; Kesinleşen: <strong>${state.cases.filter(c => c.asama >= FINAL_STAGE_IDX).length}</strong> &nbsp;|&nbsp; Devam Eden: <strong>${state.cases.filter(c => c.asama < FINAL_STAGE_IDX).length}</strong> &nbsp;|&nbsp; Rapor Tarihi: <strong>${todayTR}</strong></p>
+          <table class="info-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Dosya No</th>
+                <th>Olay Tarihi</th>
+                <th>İlgili Öğrenci (Fail)</th>
+                <th>Madde</th>
+                <th>Kurul Kararı</th>
+                <th>Puan</th>
+                <th>Aşama</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows || '<tr><td colspan="8" style="text-align:center;">Kayıtlı disiplin dosyası bulunmamaktadır.</td></tr>'}
+            </tbody>
+          </table>
+          <table class="sig-grid" style="margin-top:36px;">
+            <tr>
+              <td><strong>Kurul Başkanı</strong><br/>${escapeHtml(sc.kurulBaskani)}</td>
+              <td><strong>Rehber Öğretmen</strong><br/>${escapeHtml(sc.rehberOgretmen)}</td>
+              <td><strong>Okul Müdürü</strong><br/>${escapeHtml(sc.mudur)}</td>
+            </tr>
+          </table>
+        `;
+      }
+
+      // RENDER SETTINGS & LOGS
+      function renderSettings() {
+        const form = document.getElementById('schoolSettingsForm');
+        const sc = state.school;
+        ['il', 'ilce', 'okulAdi', 'mudur', 'kurulBaskani', 'uyeler', 'rehberOgretmen', 'yazismaKodu', 'egitimYili', 'adminPin', 'kurulPin'].forEach(k => {
+          if (form.elements[k]) form.elements[k].value = sc[k] || '';
+        });
+        document.getElementById('cloudUrlInput').value = sc.cloudUrl || '';
+        document.getElementById('cloudKeyInput').value = sc.cloudKey || '';
+
+        document.getElementById('logCountBadge').textContent = state.logs.length + ' kayıt';
+        document.getElementById('auditLogTableBody').innerHTML = state.logs.map(l => `
+          <tr>
+            <td class="px-4 py-2 text-slate-500 whitespace-nowrap">${formatDateTimeTR(l.tarih)}</td>
+            <td class="px-4 py-2 font-semibold text-slate-700">${escapeHtml(l.rol)}</td>
+            <td class="px-4 py-2 font-semibold text-[#1B365D]">${escapeHtml(l.islem)}</td>
+            <td class="px-4 py-2 text-slate-600">${escapeHtml(l.detay)}</td>
+          </tr>
+        `).join('');
+      }
+
+      function renderAll() {
+        renderRoleUI();
+        if (activeView === 'dashboard') renderDashboard();
+        if (activeView === 'cases') renderCases();
+        if (activeView === 'students') renderStudents();
+        if (activeView === 'documents') populateDocumentSelectors();
+        if (activeView === 'reports') renderTermReport();
+        if (activeView === 'settings') renderSettings();
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+      }
+
+      // CASE MODAL LOGIC
+      function populateRegulationClauses(categoryKey, searchQuery, selectedCode) {
+        const cat = MEB_REGULATIONS[categoryKey] || MEB_REGULATIONS.kinama;
+        const q = (searchQuery || '').toLowerCase().trim();
+        const filtered = cat.clauses.filter(cl => !q || cl.code.toLowerCase().includes(q) || cl.text.toLowerCase().includes(q));
+        const sel = document.getElementById('regClauseSelect');
+        sel.innerHTML = filtered.length
+          ? filtered.map(cl => `<option value="${escapeHtml(cl.code)}">${escapeHtml(cl.code)} — ${escapeHtml(cl.text)}</option>`).join('')
+          : '<option value="">Aramaya uygun madde bulunamadı</option>';
+        if (selectedCode && filtered.some(cl => cl.code === selectedCode)) sel.value = selectedCode;
+
+        document.getElementById('selectedRegApproval').textContent = 'Onay: ' + cat.approval + ' (-' + cat.points + ' Puan)';
+        document.getElementById('suspensionDaysWrap').classList.toggle('hidden', categoryKey !== 'uzaklastirma');
+      }
+
+      function addInvolvedStudentRow(studentId, rol) {
+        const container = document.getElementById('involvedStudentsContainer');
+        const row = document.createElement('div');
+        row.className = 'flex items-center gap-2 involved-row';
+        const stOpts = state.students.map(s => `<option value="${escapeHtml(s.id)}" ${s.id === studentId ? 'selected' : ''}>${escapeHtml(s.okulNo)} - ${escapeHtml(s.adSoyad)} (${escapeHtml(s.sinif)})</option>`).join('');
+        row.innerHTML = `
+          <select class="inv-student flex-1 px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white">${stOpts}</select>
+          <select class="inv-role w-28 px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white">
+            <option value="Fail" ${rol === 'Fail' ? 'selected' : ''}>Fail</option>
+            <option value="Mağdur" ${rol === 'Mağdur' ? 'selected' : ''}>Mağdur</option>
+            <option value="Tanık" ${rol === 'Tanık' ? 'selected' : ''}>Tanık</option>
+          </select>
+          <button type="button" class="btn-remove-inv p-1.5 text-slate-400 hover:text-red-600" aria-label="Satırı Kaldır">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        `;
+        container.appendChild(row);
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+      }
+
+      function openCaseModal(editCaseId) {
+        if (!requireAdmin()) return;
+        const form = document.getElementById('caseForm');
+        form.reset();
+        document.getElementById('involvedStudentsContainer').innerHTML = '';
+        document.getElementById('regSearchInput').value = '';
+
+        if (editCaseId) {
+          const c = state.cases.find(item => item.id === editCaseId);
+          if (!c) return;
+          document.getElementById('caseModalTitle').textContent = 'Disiplin Dosyasını Düzenle (' + c.dosyaNo + ')';
+          form.elements.caseId.value = c.id;
+          form.elements.olayTarihi.value = c.olayTarihi;
+          form.elements.olaySaati.value = c.olaySaati;
+          form.elements.olayYeri.value = c.olayYeri;
+          form.elements.cezaTuru.value = c.cezaTuru;
+          form.elements.uzaklastirmaGun.value = c.uzaklastirmaGun || 2;
+          form.elements.ozet.value = c.ozet;
+          form.elements.nedenler.value = c.nedenler || '';
+          form.elements.kararDurumu.value = c.kararDurumu;
+          populateRegulationClauses(c.cezaTuru, '', c.maddeKodu);
+          (c.ogrenciler || []).forEach(o => addInvolvedStudentRow(o.studentId, o.rol));
+        } else {
+          document.getElementById('caseModalTitle').textContent = 'Yeni Disiplin Olayı Kaydı';
+          form.elements.caseId.value = '';
+          form.elements.olayTarihi.value = new Date().toISOString().slice(0, 10);
+          form.elements.olaySaati.value = '10:00';
+          populateRegulationClauses('kinama', '', '164/1-a');
+          if (state.students.length > 0) addInvolvedStudentRow(state.students[0].id, 'Fail');
+        }
+        document.getElementById('caseModal').classList.remove('hidden');
+      }
+
+      // ENCRYPTED / PLAIN JSON BACKUP HELPERS (Simple reversible UTF-8 XOR + Base64 for zero-dependency offline use)
+      function xorEncrypt(text, pass) {
+        const enc = new TextEncoder().encode(text);
+        const key = new TextEncoder().encode(pass);
+        const out = new Uint8Array(enc.length);
+        for (let i = 0; i < enc.length; i++) out[i] = enc[i] ^ key[i % key.length];
+        let bin = '';
+        for (let i = 0; i < out.length; i++) bin += String.fromCharCode(out[i]);
+        return btoa(bin);
+      }
+
+      function xorDecrypt(b64, pass) {
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const key = new TextEncoder().encode(pass);
+        const out = new Uint8Array(bytes.length);
+        for (let i = 0; i < bytes.length; i++) out[i] = bytes[i] ^ key[i % key.length];
+        return new TextDecoder().decode(out);
+      }
+
+      // EVENT LISTENERS
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchView(btn.getAttribute('data-view')));
+      });
+      document.getElementById('btnOpenMobileNav').addEventListener('click', openMobileNav);
+      document.getElementById('btnCloseMobileNav').addEventListener('click', closeMobileNav);
+      document.getElementById('mobileDrawerBackdrop').addEventListener('click', closeMobileNav);
+
+      document.getElementById('btnQuickNewCase').addEventListener('click', () => openCaseModal(null));
+      document.getElementById('btnAddCaseFromTab').addEventListener('click', () => openCaseModal(null));
+
+      document.querySelectorAll('[data-close-modal]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.getElementById(btn.getAttribute('data-close-modal')).classList.add('hidden');
+        });
+      });
+
+      // Role modal
+      function openRoleModal() {
+        document.getElementById('roleErrorMsg').classList.add('hidden');
+        document.getElementById('roleForm').reset();
+        document.getElementById('roleModal').classList.remove('hidden');
+      }
+      document.getElementById('btnOpenRoleModal').addEventListener('click', openRoleModal);
+      document.getElementById('btnOpenRoleModalMobile').addEventListener('click', openRoleModal);
+
+      document.getElementById('roleForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const role = e.target.elements.role.value;
+        const pin = e.target.elements.pin.value.trim();
+        const expected = role === 'idare' ? state.school.adminPin : state.school.kurulPin;
+        if (pin !== expected) {
+          const err = document.getElementById('roleErrorMsg');
+          err.textContent = 'Hatalı PIN kodu girdiniz.';
+          err.classList.remove('hidden');
+          return;
+        }
+        currentRole = role;
+        addLog('Yetki Değişikliği', role === 'idare' ? 'İdare (Tam Yetki) oturumu açıldı.' : 'Kurul / Rehberlik oturumuna geçildi.');
+        document.getElementById('roleModal').classList.add('hidden');
+        showToast(role === 'idare' ? 'İdare (Tam Yetki) moduna geçildi.' : 'Kurul / Rehberlik moduna geçildi.', 'success');
+        renderAll();
+      });
+
+      // Confirm modal
+      document.getElementById('btnConfirmCancel').addEventListener('click', () => {
+        document.getElementById('confirmModal').classList.add('hidden');
+        confirmCallback = null;
+      });
+      document.getElementById('btnConfirmOk').addEventListener('click', () => {
+        document.getElementById('confirmModal').classList.add('hidden');
+        if (typeof confirmCallback === 'function') confirmCallback();
+        confirmCallback = null;
+      });
+
+      // Case form listeners
+      document.getElementById('regCategorySelect').addEventListener('change', e => {
+        populateRegulationClauses(e.target.value, document.getElementById('regSearchInput').value);
+      });
+      document.getElementById('regSearchInput').addEventListener('input', e => {
+        populateRegulationClauses(document.getElementById('regCategorySelect').value, e.target.value);
+      });
+      document.getElementById('btnAddInvolvedStudentRow').addEventListener('click', () => {
+        if (state.students.length === 0) {
+          showToast('Önce öğrenci listesine en az bir öğrenci ekleyin.', 'error');
+          return;
+        }
+        addInvolvedStudentRow(state.students[0].id, 'Tanık');
+      });
+      document.getElementById('involvedStudentsContainer').addEventListener('click', e => {
+        const rm = e.target.closest('.btn-remove-inv');
+        if (rm) rm.closest('.involved-row').remove();
+      });
+
+      document.getElementById('caseForm').addEventListener('submit', e => {
+        e.preventDefault();
+        if (!requireAdmin()) return;
+        const f = e.target;
+        const rows = Array.from(document.querySelectorAll('#involvedStudentsContainer .involved-row'));
+        const ogrenciler = rows.map(r => ({
+          studentId: r.querySelector('.inv-student').value,
+          rol: r.querySelector('.inv-role').value
+        }));
+        if (ogrenciler.length === 0) {
+          showToast('En az bir öğrenci seçmelisiniz.', 'error');
+          return;
+        }
+
+        const editId = f.elements.caseId.value;
+        const today = new Date().toISOString().slice(0, 10);
+
+        if (editId) {
+          const existing = state.cases.find(c => c.id === editId);
+          if (existing) {
+            existing.olayTarihi = f.elements.olayTarihi.value;
+            existing.olaySaati = f.elements.olaySaati.value;
+            existing.olayYeri = f.elements.olayYeri.value.trim();
+            existing.ogrenciler = ogrenciler;
+            existing.cezaTuru = f.elements.cezaTuru.value;
+            existing.maddeKodu = f.elements.maddeKodu.value;
+            existing.uzaklastirmaGun = existing.cezaTuru === 'uzaklastirma' ? Number(f.elements.uzaklastirmaGun.value || 1) : 0;
+            existing.ozet = f.elements.ozet.value.trim();
+            existing.nedenler = f.elements.nedenler.value.trim();
+            existing.kararDurumu = f.elements.kararDurumu.value;
+            addLog('Dosya Güncellendi', existing.dosyaNo + ' güncellendi (Karar: ' + existing.kararDurumu + ').');
+            showToast(existing.dosyaNo + ' dosyası güncellendi.', 'success');
+          }
+        } else {
+          const nextNum = state.cases.length + 1;
+          const dosyaNo = new Date().getFullYear() + '-D' + String(nextNum).padStart(3, '0');
+          state.cases.unshift({
+            id: 'cs_' + Date.now(),
+            dosyaNo: dosyaNo,
+            olayTarihi: f.elements.olayTarihi.value,
+            olaySaati: f.elements.olaySaati.value,
+            olayYeri: f.elements.olayYeri.value.trim(),
+            ogrenciler: ogrenciler,
+            cezaTuru: f.elements.cezaTuru.value,
+            maddeKodu: f.elements.maddeKodu.value,
+            uzaklastirmaGun: f.elements.cezaTuru.value === 'uzaklastirma' ? Number(f.elements.uzaklastirmaGun.value || 1) : 0,
+            ozet: f.elements.ozet.value.trim(),
+            nedenler: f.elements.nedenler.value.trim(),
+            kararDurumu: f.elements.kararDurumu.value,
+            asama: 0,
+            tarihler: { kayit: today, ifadeAlma: '', savunmaIsteme: '', savunmaAlindi: '', karar: '', teblig: '', kesinlesme: '' },
+            olusturmaTarihi: new Date().toISOString()
+          });
+          addLog('Yeni Olay Kaydı', dosyaNo + ' oluşturuldu (Madde ' + f.elements.maddeKodu.value + ').');
+          showToast(dosyaNo + ' yeni disiplin dosyası oluşturuldu.', 'success');
+        }
+
+        saveState();
+        document.getElementById('caseModal').classList.add('hidden');
+        renderAll();
+      });
+
+      // Delegated case actions
+      document.getElementById('casesListContainer').addEventListener('click', e => {
+        const stageBtn = e.target.closest('[data-set-stage]');
+        if (stageBtn) {
+          if (!requireAdmin()) return;
+          const [cid, idxStr] = stageBtn.getAttribute('data-set-stage').split('|');
+          const idx = Number(idxStr);
+          const c = state.cases.find(item => item.id === cid);
+          if (c) {
+            c.asama = idx;
+            const key = STAGES[idx].key;
+            if (!c.tarihler) c.tarihler = {};
+            c.tarihler[key] = new Date().toISOString().slice(0, 10);
+            addLog('Aşama Güncellendi', c.dosyaNo + ' -> ' + STAGES[idx].label);
+            saveState();
+            showToast(c.dosyaNo + ' aşaması "' + STAGES[idx].label + '" olarak güncellendi.', 'success');
+            renderAll();
+          }
+          return;
+        }
+        const ifadeBtn = e.target.closest('[data-ifade-case]');
+        if (ifadeBtn) {
+          const cid = ifadeBtn.getAttribute('data-ifade-case');
+          document.getElementById('docTemplateSelect').value = 'tanik_ifade';
+          switchView('documents');
+          populateDocumentSelectors(cid);
+          return;
+        }
+        const docBtn = e.target.closest('[data-doc-case]');
+        if (docBtn) {
+          const cid = docBtn.getAttribute('data-doc-case');
+          switchView('documents');
+          populateDocumentSelectors(cid);
+          return;
+        }
+        const editBtn = e.target.closest('[data-edit-case]');
+        if (editBtn) {
+          openCaseModal(editBtn.getAttribute('data-edit-case'));
+          return;
+        }
+        const delBtn = e.target.closest('[data-delete-case]');
+        if (delBtn) {
+          if (!requireAdmin()) return;
+          const cid = delBtn.getAttribute('data-delete-case');
+          const c = state.cases.find(item => item.id === cid);
+          if (c) {
+            openConfirm('Dosyayı Sil', c.dosyaNo + ' numaralı disiplin dosyası kalıcı olarak silinecektir. Onaylıyor musunuz?', () => {
+              state.cases = state.cases.filter(item => item.id !== cid);
+              addLog('Dosya Silindi', c.dosyaNo + ' silindi.');
+              saveState();
+              showToast(c.dosyaNo + ' silindi.', 'info');
+              renderAll();
+            });
+          }
+        }
+      });
+
+      document.getElementById('dashboardDeadlinesList').addEventListener('click', e => {
+        const btn = e.target.closest('[data-goto-case]');
+        if (btn) switchView('cases');
+      });
+
+      document.getElementById('caseSearchInput').addEventListener('input', renderCases);
+      document.getElementById('caseStageFilter').addEventListener('change', renderCases);
+      document.getElementById('casePenaltyFilter').addEventListener('change', renderCases);
+
+      // Students listeners
+      document.getElementById('studentSearchInput').addEventListener('input', renderStudents);
+      document.getElementById('studentClassFilter').addEventListener('change', renderStudents);
+      document.getElementById('btnOpenAddStudent').addEventListener('click', () => {
+        if (!requireAdmin()) return;
+        document.getElementById('studentForm').reset();
+        document.getElementById('studentModal').classList.remove('hidden');
+      });
+
+      document.getElementById('studentForm').addEventListener('submit', e => {
+        e.preventDefault();
+        if (!requireAdmin()) return;
+        const f = e.target;
+        state.students.push({
+          id: 'st_' + Date.now(),
+          okulNo: f.elements.okulNo.value.trim(),
+          adSoyad: f.elements.adSoyad.value.trim(),
+          sinif: f.elements.sinif.value.trim(),
+          veliAdi: f.elements.veliAdi.value.trim(),
+          veliTel: f.elements.veliTel.value.trim(),
+          rehberlikNotlari: []
+        });
+        addLog('Öğrenci Eklendi', f.elements.adSoyad.value.trim() + ' (' + f.elements.sinif.value.trim() + ') eklendi.');
+        saveState();
+        document.getElementById('studentModal').classList.add('hidden');
+        showToast('Öğrenci başarıyla eklendi.', 'success');
+        renderAll();
+      });
+
+      document.getElementById('studentsTableBody').addEventListener('click', e => {
+        const btn = e.target.closest('[data-open-profile]');
+        if (btn) openStudentProfile(btn.getAttribute('data-open-profile'));
+      });
+
+      document.getElementById('studentProfileBody').addEventListener('submit', e => {
+        if (e.target.id === 'guidanceNoteForm') {
+          e.preventDefault();
+          const stId = e.target.getAttribute('data-student-id');
+          const txt = e.target.elements.noteText.value.trim();
+          const s = getStudentById(stId);
+          if (s && txt) {
+            if (!s.rehberlikNotlari) s.rehberlikNotlari = [];
+            s.rehberlikNotlari.unshift({
+              id: 'rn_' + Date.now(),
+              tarih: new Date().toISOString().slice(0, 10),
+              yazar: currentRole === 'idare' ? state.school.mudur + ' (İdare)' : state.school.rehberOgretmen,
+              not: txt
+            });
+            addLog('Rehberlik Notu', s.adSoyad + ' için görüşme notu eklendi.');
+            saveState();
+            showToast('Rehberlik görüşme notu kaydedildi.', 'success');
+            openStudentProfile(stId);
+          }
+        }
+      });
+
+      // e-Okul Excel / CSV Import & Template Download
+      document.getElementById('btnDownloadSampleXlsx').addEventListener('click', () => {
+        if (typeof XLSX === 'undefined') {
+          showToast('Excel kütüphanesi yüklenemedi.', 'error');
+          return;
+        }
+        const sample = [
+          { 'Okul No': '601', 'Ad Soyad': 'Deniz Korkmaz', 'Sınıf/Şube': '10-B', 'Veli Adı': 'Ali Korkmaz', 'Veli Telefonu': '0532 100 20 30' },
+          { 'Okul No': '602', 'Ad Soyad': 'Melis Çetin', 'Sınıf/Şube': '11-A', 'Veli Adı': 'Ayşe Çetin', 'Veli Telefonu': '0542 200 30 40' }
+        ];
+        const ws = XLSX.utils.json_to_sheet(sample);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'eOkul_Ogrenciler');
+        XLSX.writeFile(wb, 'eOkul_Ornek_Ogrenci_Sablonu.xlsx');
+        showToast('Örnek e-Okul şablonu indirildi.', 'success');
+      });
+
+      function normTR(val) {
+        return String(val || '')
+          .toLocaleLowerCase('tr-TR')
+          .replace(/ı/g, 'i').replace(/ğ/g, 'g').replace(/ü/g, 'u')
+          .replace(/ş/g, 's').replace(/ö/g, 'o').replace(/ç/g, 'c')
+          .replace(/\s+/g, ' ')
+          .trim();
+      }
+
+      function detectAreaName(rawText) {
+        const text = normTR(rawText);
+        if (!text) return '';
+        if (text.includes('adalet')) return 'ADALET';
+        if (text.includes('bilisim')) return 'BİLİŞİM';
+        if (text.includes('grafik')) return 'GRAFİK';
+        if (text.includes('muhasebe')) return 'MUHASEBE';
+        // Diğer olası meslek lisesi alan adları ("... ALANI" veya "Alanı: ...")
+        let m = text.match(/alani?\s*[:\-]\s*([a-z0-9\s]{3,32})/i);
+        if (m) {
+          const cleaned = m[1].replace(/\b(alani|alan|dali|dal|subesi|sinifi|listesi)\b/gi, '').trim();
+          if (cleaned.length >= 3) return cleaned.toLocaleUpperCase('tr-TR');
+        }
+        m = text.match(/\(\s*([a-z\s]{3,32}?)\s*(?:alani?)?\s*\)/i);
+        if (m && !/^(al|anadolu|meslek|kiz|erkek|sinif|sube)$/i.test(m[1].trim())) {
+          const cleaned = m[1].replace(/\b(alani|alan|dali|dal)\b/gi, '').trim();
+          if (cleaned.length >= 3) return cleaned.toLocaleUpperCase('tr-TR');
+        }
+        m = text.match(/\b([a-z]{3,20})\s+alani\b/i);
+        if (m) return m[1].toLocaleUpperCase('tr-TR');
+        return '';
+      }
+
+      function detectClassBanner(rawText) {
+        const text = normTR(rawText);
+        if (!text) return '';
+        // 1) "9. Sınıf / A Şubesi", "10. Sınıf (Bilişim) / A Şubesi", "11. Sınıf - Grafik / B Şubesi"
+        let m = text.match(/\b(9|10|11|12|haz(?:irlik)?)\s*\.?\s*sinif(?:i)?(?:\s*\([^)]*\))?(?:\s*[-/a-z0-9\s]{0,36})?[\/\-\s]+\s*([a-z])\s*sube(?:si)?\b/i);
+        if (m) return (m[1].startsWith('haz') ? 'HZ' : m[1]) + '/' + m[2].toUpperCase();
+        // 2) "Sınıfı: 10 / A", "Sınıf/Şube: 9-B", "Sınıf : 11 C"
+        m = text.match(/\bsinif(?:i)?(?:\s*[\/-]\s*sube(?:si)?)?\s*[:\-]?\s*(9|10|11|12|haz(?:irlik)?)\s*\.?\s*[\/\-\s]+\s*([a-z])\b/i);
+        if (m) return (m[1].startsWith('haz') ? 'HZ' : m[1]) + '/' + m[2].toUpperCase();
+        // 3) "9/A ADALET", "10/A BİLİŞİM", "10 / A Şubesi", "10-A Şubesi", "9. Sınıf / B"
+        m = text.match(/\b(9|10|11|12)\s*\.?\s*(?:sinif)?\s*[\/\-]\s*([a-z])\b/i);
+        if (m) return m[1] + '/' + m[2].toUpperCase();
+        // 4) Kısa hücre: "10A", "9B", "11 C"
+        m = text.match(/^\s*(9|10|11|12)\s*[-\/\s]?\s*([a-z])\s*$/i);
+        if (m) return m[1] + '/' + m[2].toUpperCase();
+        return '';
+      }
+
+      function findClassAndAreaInRow(row) {
+        let cls = '';
+        let area = '';
+        for (let i = 0; i < row.length; i++) {
+          const cell = row[i];
+          if (!cls) cls = detectClassBanner(cell);
+          if (!area) area = detectAreaName(cell);
+        }
+        const joined = row.map(c => String(c || '').trim()).filter(Boolean).join(' ');
+        if (!cls) cls = detectClassBanner(joined);
+        if (!area) area = detectAreaName(joined);
+        return { cls, area };
+      }
+
+      function formatClassLabel(cls, area) {
+        if (!cls) return '';
+        const cleanCls = cls.replace('-', '/');
+        if (!area) return cleanCls;
+        if (cleanCls.toLocaleUpperCase('tr-TR').includes(area.toLocaleUpperCase('tr-TR'))) return cleanCls;
+        return cleanCls + ' ' + area;
+      }
+
+      function parseEOkulGrid(grid, fallbackClassHint) {
+        let headerIdx = -1;
+        let colMap = { no: -1, adSoyad: -1, ad: -1, soyad: -1, sinifSube: -1, sinif: -1, sube: -1, alan: -1, veliAdi: -1, veliTel: -1 };
+
+        // 1) İlk 35 satırda gerçek başlık satırını akıllı tara
+        for (let i = 0; i < Math.min(grid.length, 35); i++) {
+          const row = grid[i] || [];
+          const temp = { no: -1, adSoyad: -1, ad: -1, soyad: -1, sinifSube: -1, sinif: -1, sube: -1, alan: -1, veliAdi: -1, veliTel: -1 };
+          row.forEach((cell, cIdx) => {
+            const h = normTR(cell);
+            if (!h) return;
+            if ((h.includes('okul no') || h.includes('ogrenci no') || h === 'no' || h === 'ogr no' || h === 'ogr. no') && !h.includes('sira') && !h.includes('tc') && !h.includes('t.c') && !h.includes('kimlik')) {
+              if (temp.no === -1) temp.no = cIdx;
+            } else if (h.includes('ad soyad') || h.includes('adi soyadi') || h === 'ogrenci adi soyadi') {
+              temp.adSoyad = cIdx;
+            } else if ((h === 'adi' || h === 'ad' || h === 'ogrenci adi') && !h.includes('veli') && !h.includes('anne') && !h.includes('baba')) {
+              temp.ad = cIdx;
+            } else if ((h === 'soyadi' || h === 'soyad') && !h.includes('veli')) {
+              temp.soyad = cIdx;
+            } else if (h.includes('sinif/sube') || h.includes('sinif sube') || h.includes('sinif-sube') || h.includes('sinifi/subesi')) {
+              temp.sinifSube = cIdx;
+            } else if (h === 'sinif' || h === 'sinifi') {
+              temp.sinif = cIdx;
+            } else if (h === 'sube' || h === 'subesi') {
+              temp.sube = cIdx;
+            } else if (h === 'alan' || h === 'alani' || h.includes('alan/dal') || h.includes('bolum')) {
+              temp.alan = cIdx;
+            } else if (h.includes('veli') && !h.includes('tel') && !h.includes('gsm')) {
+              temp.veliAdi = cIdx;
+            } else if (h.includes('tel') || h.includes('gsm') || h.includes('cep')) {
+              temp.veliTel = cIdx;
+            }
+          });
+          const hasName = temp.adSoyad !== -1 || temp.ad !== -1;
+          if (hasName && (temp.no !== -1 || temp.soyad !== -1 || temp.sinifSube !== -1 || temp.sinif !== -1)) {
+            headerIdx = i;
+            colMap = temp;
+            break;
+          }
+        }
+
+        const results = [];
+        let currentBaseClass = '';
+        let currentArea = '';
+
+        // 2) Tablo başlığının ÜSTÜNDEKİ satırlarda yazan sınıf ve alan adını yakala
+        const topLimit = headerIdx !== -1 ? headerIdx : Math.min(grid.length, 10);
+        for (let i = 0; i < topLimit; i++) {
+          const hit = findClassAndAreaInRow(grid[i] || []);
+          if (hit.cls) currentBaseClass = hit.cls;
+          if (hit.area) currentArea = hit.area;
+        }
+        if (!currentBaseClass && fallbackClassHint) {
+          currentBaseClass = detectClassBanner(fallbackClassHint);
+        }
+        if (!currentArea && fallbackClassHint) {
+          currentArea = detectAreaName(fallbackClassHint);
+        }
+        let currentClass = formatClassLabel(currentBaseClass, currentArea);
+
+        const startRow = headerIdx !== -1 ? headerIdx + 1 : 0;
+
+        for (let r = startRow; r < grid.length; r++) {
+          const row = grid[r] || [];
+          const nonEmpty = row.map(c => String(c || '').trim()).filter(Boolean);
+          if (nonEmpty.length === 0) continue;
+
+          // Sınıf/Şube veya Alan ayırıcı başlık satırı mı?
+          const joinedNorm = normTR(nonEmpty.join(' '));
+          const hasBannerKeyword = joinedNorm.includes('sube') || joinedNorm.includes('sinif') || joinedNorm.includes('alani') || joinedNorm.includes('listesi');
+          if (hasBannerKeyword || nonEmpty.length <= 3) {
+            const hit = findClassAndAreaInRow(row);
+            if (hit.cls || hit.area) {
+              const maybeNo = headerIdx !== -1 && colMap.no !== -1 ? String(row[colMap.no] || '').trim() : '';
+              if (!/^\d{1,6}$/.test(maybeNo) || hasBannerKeyword) {
+                if (hit.cls) {
+                  currentBaseClass = hit.cls;
+                  // Yeni sınıf başlığında yeni alan varsa onu al, yoksa mevcut alanı koru (aynı satırda alan yoksa eski alanı sadece alan bilgisi olmayan satırda koru)
+                  if (hit.area) currentArea = hit.area;
+                } else if (hit.area) {
+                  currentArea = hit.area;
+                }
+                currentClass = formatClassLabel(currentBaseClass, currentArea);
+                continue;
+              }
+            }
+          }
+          // Tekrar eden başlık veya toplam satırlarını atla
+          if (joinedNorm.includes('toplam ogrenci') || joinedNorm.includes('sube listesi') || joinedNorm.includes('ogrenci no') && joinedNorm.includes('adi')) {
+            continue;
+          }
+
+          let okulNo = '', adSoyad = '', sinif = '', veliAdi = '', veliTel = '';
+
+          if (headerIdx !== -1) {
+            okulNo = colMap.no !== -1 ? String(row[colMap.no] || '').trim() : '';
+            if (colMap.adSoyad !== -1) {
+              adSoyad = String(row[colMap.adSoyad] || '').trim();
+            } else {
+              const a = colMap.ad !== -1 ? String(row[colMap.ad] || '').trim() : '';
+              const s = colMap.soyad !== -1 ? String(row[colMap.soyad] || '').trim() : '';
+              adSoyad = (a + ' ' + s).trim();
+            }
+            if (colMap.sinifSube !== -1) {
+              sinif = String(row[colMap.sinifSube] || '').trim();
+            } else if (colMap.sinif !== -1 || colMap.sube !== -1) {
+              const sn = colMap.sinif !== -1 ? String(row[colMap.sinif] || '').trim().replace(/[^0-9A-Za-z]/g, '') : '';
+              const sb = colMap.sube !== -1 ? String(row[colMap.sube] || '').trim().replace(/[^A-Za-z]/g, '') : '';
+              sinif = sn && sb ? (sn + '-' + sb.toUpperCase()) : (sn || sb);
+            }
+            veliAdi = colMap.veliAdi !== -1 ? String(row[colMap.veliAdi] || '').trim() : '';
+            veliTel = colMap.veliTel !== -1 ? String(row[colMap.veliTel] || '').trim() : '';
+          } else {
+            // Başlıksız saf e-Okul "Sadece Veri" satırı sezgisel ayrıştırma
+            const cells = row.map(c => String(c || '').trim()).filter(Boolean);
+            const clsCell = cells.find(c => /^(9|10|11|12)\s*[-\/]\s*[A-ZÇĞİÖŞÜ]$/i.test(c));
+            const telCell = cells.find(c => /^(0?5\d{2})[\s\-]?\d{3}[\s\-]?\d{2}[\s\-]?\d{2}$/.test(c.replace(/\s+/g, '')));
+            const numCells = cells.filter(c => /^\d{1,6}$/.test(c));
+            // Eğer ilk sayı 1,2,3.. sıra no ise ve ikinci sayı okul no ise ikinciyi al
+            okulNo = numCells.length >= 2 ? numCells[1] : (numCells[0] || '');
+            const textCells = cells.filter(c => /^[A-ZÇĞİÖŞÜa-zçğıöşü\s\.]{2,}$/.test(c) && !/^(erkek|kiz|kız|e|k)$/i.test(c));
+            if (textCells.length >= 2 && !textCells[0].includes(' ') && !textCells[1].includes(' ')) {
+              adSoyad = textCells[0] + ' ' + textCells[1];
+              veliAdi = textCells[2] || '';
+            } else {
+              adSoyad = textCells[0] || '';
+              veliAdi = textCells[1] || '';
+            }
+            sinif = clsCell ? clsCell.replace(/\s+/g, '').replace('/', '-').toUpperCase() : '';
+            veliTel = telCell || '';
+          }
+
+          const rowArea = (headerIdx !== -1 && colMap.alan !== -1) ? (detectAreaName(row[colMap.alan]) || String(row[colMap.alan] || '').trim().toLocaleUpperCase('tr-TR')) : '';
+          if (sinif) {
+            sinif = formatClassLabel(sinif, rowArea || currentArea);
+          } else if (currentClass) {
+            sinif = rowArea ? formatClassLabel(currentBaseClass || currentClass, rowArea) : currentClass;
+          }
+          if (!adSoyad || adSoyad.length < 2 || /^\d+$/.test(adSoyad)) continue;
+
+          results.push({
+            okulNo: okulNo || '',
+            adSoyad: adSoyad.replace(/\s+/g, ' '),
+            sinif: sinif || 'Belirsiz',
+            veliAdi: veliAdi || 'Belirtilmedi',
+            veliTel: veliTel || '—'
+          });
+        }
+        return results;
+      }
+
+      document.getElementById('eokulFileInput').addEventListener('change', e => {
+        if (!requireAdmin()) { e.target.value = ''; return; }
+        const file = e.target.files[0];
+        if (!file) return;
+        const replaceExisting = document.getElementById('eokulReplaceExisting').checked;
+        const reader = new FileReader();
+        reader.onload = ev => {
+          try {
+            const buf = new Uint8Array(ev.target.result);
+            let wb;
+            // e-Okul bazen .xls uzantılı dosyayı HTML tablosu olarak indirir; önce kontrol et
+            const headText = new TextDecoder('utf-8', { fatal: false }).decode(buf.slice(0, 512)).toLowerCase();
+            if (headText.includes('<html') || headText.includes('<table')) {
+              let htmlStr;
+              try { htmlStr = new TextDecoder('windows-1254').decode(buf); }
+              catch (_) { htmlStr = new TextDecoder('utf-8').decode(buf); }
+              wb = XLSX.read(htmlStr, { type: 'string' });
+            } else {
+              wb = XLSX.read(buf, { type: 'array', codepage: 1254 });
+            }
+            let parsedAll = [];
+            wb.SheetNames.forEach(name => {
+              const sheet = wb.Sheets[name];
+              const grid = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+              if (grid && grid.length > 0) {
+                parsedAll = parsedAll.concat(parseEOkulGrid(grid, name + ' ' + file.name));
+              }
+            });
+
+            if (parsedAll.length === 0) {
+              showToast('Excel dosyasında geçerli öğrenci satırı bulunamadı.', 'error');
+              e.target.value = '';
+              return;
+            }
+
+            if (replaceExisting) {
+              state.students = [];
+            }
+
+            let added = 0;
+            let updated = 0;
+            parsedAll.forEach((item, idx) => {
+              const existing = item.okulNo
+                ? state.students.find(s => s.okulNo === item.okulNo)
+                : state.students.find(s => normTR(s.adSoyad) === normTR(item.adSoyad) && s.sinif === item.sinif);
+
+              if (existing) {
+                existing.adSoyad = item.adSoyad;
+                if (item.sinif !== 'Belirsiz') existing.sinif = item.sinif;
+                if (item.veliAdi !== 'Belirtilmedi') existing.veliAdi = item.veliAdi;
+                if (item.veliTel !== '—') existing.veliTel = item.veliTel;
+                updated++;
+              } else {
+                state.students.push({
+                  id: 'st_' + Date.now() + '_' + idx,
+                  okulNo: item.okulNo || String(1000 + state.students.length + 1),
+                  adSoyad: item.adSoyad,
+                  sinif: item.sinif,
+                  veliAdi: item.veliAdi,
+                  veliTel: item.veliTel,
+                  rehberlikNotlari: []
+                });
+                added++;
+              }
+            });
+
+            const detectedClasses = Array.from(new Set(parsedAll.map(p => p.sinif).filter(s => s && s !== 'Belirsiz')));
+            const clsNote = detectedClasses.length ? ` (Sınıflar: ${detectedClasses.slice(0, 6).join(', ')}${detectedClasses.length > 6 ? '...' : ''})` : '';
+            const summary = `${added} yeni öğrenci eklendi` + (updated > 0 ? `, ${updated} mevcut kayıt güncellendi` : '') + clsNote + '.';
+            document.getElementById('eokulLastImportStatus').textContent = 'Son aktarım: ' + file.name + ' (' + summary + ')';
+            addLog('e-Okul Toplu Aktarım', file.name + ' — ' + summary);
+            saveState();
+            showToast('e-Okul aktarımı tamamlandı: ' + summary, 'success');
+            renderAll();
+          } catch (err) {
+            showToast('Dosya okunurken hata oluştu. Lütfen geçerli bir .xlsx, .xls veya .csv seçin.', 'error');
+          }
+          e.target.value = '';
+        };
+        reader.readAsArrayBuffer(file);
+      });
+
+      document.getElementById('btnGenCloudKey').addEventListener('click', () => {
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+        const arr = new Uint8Array(20);
+        if (window.crypto && window.crypto.getRandomValues) {
+          window.crypto.getRandomValues(arr);
+        } else {
+          for (let i = 0; i < arr.length; i++) arr[i] = Math.floor(Math.random() * 256);
+        }
+        let token = 'MEB-';
+        for (let i = 0; i < arr.length; i++) token += chars[arr[i] % chars.length];
+        document.getElementById('cloudKeyInput').value = token;
+        showToast('Güçlü rastgele güvenlik anahtarı üretildi. Code.gs içindeki API_KEY alanına da aynısını yapıştırın.', 'success');
+      });
+
+      document.getElementById('btnCopyCloudKey').addEventListener('click', () => {
+        const val = document.getElementById('cloudKeyInput').value.trim();
+        if (!val) {
+          showToast('Kopyalanacak anahtar boş. Önce "Anahtar Üret" butonuna basın.', 'error');
+          return;
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(val).then(() => showToast('Güvenlik anahtarı kopyalandı.', 'success')).catch(() => fallbackCopy(val));
+        } else {
+          fallbackCopy(val);
+        }
+      });
+
+      // Documents listeners
+      document.getElementById('docCaseSelect').addEventListener('change', syncDocStudents);
+      document.getElementById('docStudentSelect').addEventListener('change', renderDocumentPreview);
+      document.getElementById('docTemplateSelect').addEventListener('change', renderDocumentPreview);
+
+      document.getElementById('btnPrintDocA4').addEventListener('click', () => {
+        const html = document.getElementById('docPreviewCanvas').innerHTML;
+        addLog('Resmi Evrak Yazdırıldı', document.getElementById('docTemplateSelect').selectedOptions[0].textContent);
+        printHtmlContent(html);
+      });
+
+      document.getElementById('btnDownloadDocWord').addEventListener('click', () => {
+        const html = document.getElementById('docPreviewCanvas').innerHTML;
+        const tplName = document.getElementById('docTemplateSelect').value;
+        downloadWordDoc(html, 'MEB_' + tplName + '.doc');
+        addLog('Word Evrak İndirildi', 'MEB_' + tplName + '.doc');
+        showToast('Resmi evrak Word (.doc) olarak indirildi.', 'success');
+      });
+
+      document.getElementById('btnCopyDocText').addEventListener('click', () => {
+        const text = document.getElementById('docPreviewCanvas').innerText;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast('Evrak metni panoya kopyalandı.', 'success')).catch(() => fallbackCopy(text));
+        } else {
+          fallbackCopy(text);
+        }
+      });
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); showToast('Evrak metni panoya kopyalandı.', 'success'); }
+        catch (e) { showToast('Kopyalama desteklenmedi.', 'error'); }
+        ta.remove();
+      }
+
+      // Report export listeners
+      document.getElementById('btnPrintReportA4').addEventListener('click', () => {
+        printHtmlContent(document.getElementById('termReportPreview').innerHTML);
+      });
+
+      document.getElementById('btnExportReportExcel').addEventListener('click', () => {
+        if (typeof XLSX === 'undefined') return;
+        const data = state.cases.map(c => ({
+          'Dosya No': c.dosyaNo,
+          'Olay Tarihi': formatDateTR(c.olayTarihi),
+          'Olay Yeri': c.olayYeri,
+          'İlgili Öğrenciler': (c.ogrenciler || []).map(o => {
+            const s = getStudentById(o.studentId);
+            return (s ? s.adSoyad + ' (' + s.sinif + ')' : '') + ' [' + o.rol + ']';
+          }).join('; '),
+          'MEB Madde': c.maddeKodu,
+          'Kurul Kararı': c.kararDurumu,
+          'Puan Düşüşü': getPenaltyPointsFromDecision(c.kararDurumu),
+          'Aşama': STAGES[c.asama].label
+        }));
+        const ws = XLSX.utils.json_to_sheet(data);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Disiplin_Raporu');
+        XLSX.writeFile(wb, 'Donem_Sonu_Disiplin_Raporu.xlsx');
+        showToast('Dönem sonu raporu Excel olarak indirildi.', 'success');
+      });
+
+      // Settings form
+      document.getElementById('schoolSettingsForm').addEventListener('submit', e => {
+        e.preventDefault();
+        if (!requireAdmin()) return;
+        const f = e.target;
+        ['il', 'ilce', 'okulAdi', 'mudur', 'kurulBaskani', 'uyeler', 'rehberOgretmen', 'yazismaKodu', 'egitimYili', 'adminPin', 'kurulPin'].forEach(k => {
+          state.school[k] = f.elements[k].value.trim();
+        });
+        addLog('Okul Ayarları Güncellendi', state.school.okulAdi + ' künye bilgileri kaydedildi.');
+        saveState();
+        showToast('Okul künyesi ve PIN ayarları kaydedildi.', 'success');
+        renderAll();
+      });
+
+      // Backup Export / Import
+      document.getElementById('btnExportBackup').addEventListener('click', () => {
+        const pass = document.getElementById('backupPassphrase').value.trim();
+        const jsonStr = JSON.stringify(state, null, 2);
+        let payload = jsonStr;
+        if (pass) {
+          payload = JSON.stringify({ encrypted: true, version: 1, data: xorEncrypt(jsonStr, pass) }, null, 2);
+        }
+        const blob = new Blob([payload], { type: 'application/json;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'MEB_Disiplin_Yedek_' + new Date().toISOString().slice(0, 10) + (pass ? '_SIFRELI.json' : '.json');
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        addLog('Yedek Alındı', pass ? 'Parola korumalı JSON yedek indirildi.' : 'JSON yedek indirildi.');
+        showToast('Yedek dosyası indirildi.', 'success');
+      });
+
+      document.getElementById('importBackupInput').addEventListener('change', e => {
+        if (!requireAdmin()) { e.target.value = ''; return; }
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = ev => {
+          try {
+            let parsed = JSON.parse(ev.target.result);
+            if (parsed.encrypted && parsed.data) {
+              const pass = document.getElementById('backupPassphrase').value.trim();
+              if (!pass) {
+                showToast('Bu yedek şifreli! Lütfen yukarıdaki parola alanına şifreyi girip tekrar deneyin.', 'error');
+                return;
+              }
+              parsed = JSON.parse(xorDecrypt(parsed.data, pass));
+            }
+            if (!parsed.school || !Array.isArray(parsed.students) || !Array.isArray(parsed.cases)) {
+              throw new Error('Geçersiz format');
+            }
+            state = parsed;
+            addLog('Yedekten Geri Yüklendi', file.name + ' dosyasından veriler geri yüklendi.');
+            saveState();
+            showToast('Yedek başarıyla geri yüklendi.', 'success');
+            renderAll();
+          } catch (err) {
+            showToast('Yedek dosyası açılamadı (Parola hatalı veya dosya bozuk olabilir).', 'error');
+          }
+          e.target.value = '';
+        };
+        reader.readAsText(file);
+      });
+
+      document.getElementById('btnResetDemoData').addEventListener('click', () => {
+        if (!requireAdmin()) return;
+        openConfirm('Tüm Verileri Temizle', 'Tüm örnek öğrenciler ve disiplin dosyaları silinecek, yalnızca okul künyeniz korunacaktır. Devam edilsin mi?', () => {
+          state.students = [];
+          state.cases = [];
+          addLog('Veriler Sıfırlandı', 'Tüm öğrenci ve olay kayıtları temizlendi.');
+          saveState();
+          showToast('Tüm öğrenci ve olay verileri temizlendi.', 'info');
+          renderAll();
+        });
+      });
+
+      // Cloud Sync (Google Sheets Apps Script)
+      async function syncCloud(action) {
+        if (!requireAdmin()) return;
+        const url = document.getElementById('cloudUrlInput').value.trim();
+        const key = document.getElementById('cloudKeyInput').value.trim();
+        if (!url || !url.startsWith('https://')) {
+          showToast('Lütfen geçerli bir https:// Apps Script Web App URL girin.', 'error');
+          return;
+        }
+        state.school.cloudUrl = url;
+        state.school.cloudKey = key;
+        saveState();
+
+        try {
+          showToast(action === 'push' ? 'Buluta gönderiliyor...' : 'Buluttan çekiliyor...', 'info');
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: action, apiKey: key, payload: action === 'push' ? state : null })
+          });
+          const data = await res.json();
+          if (!data.ok) throw new Error(data.error || 'Sunucu hatası');
+          if (action === 'pull' && data.payload && data.payload.school) {
+            state = data.payload;
+            state.school.cloudUrl = url;
+            state.school.cloudKey = key;
+            addLog('Bulut Senkronizasyonu', 'Google Sheets üzerinden güncel veriler çekildi.');
+            saveState();
+            renderAll();
+            showToast('Google Sheets verileri başarıyla çekildi.', 'success');
+          } else {
+            addLog('Bulut Senkronizasyonu', 'Veriler Google Sheets bulutuna yedeklendi.');
+            showToast('Veriler Google Sheets bulutuna başarıyla gönderildi.', 'success');
+          }
+        } catch (err) {
+          showToast('Bulut bağlantısı kurulamadı: ' + err.message, 'error');
+        }
+      }
+
+      document.getElementById('btnCloudPush').addEventListener('click', () => syncCloud('push'));
+      document.getElementById('btnCloudPull').addEventListener('click', () => syncCloud('pull'));
+
+      // INITIALIZE
+      switchView('dashboard');
+    })();
+  </script>
+</body>
+</html>
